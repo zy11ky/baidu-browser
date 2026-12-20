@@ -1,0 +1,2730 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>百度浏览器 · 单文件真上网</title>
+<style>
+:root{
+  --bg:#0e1014; --panel:#171a21; --panel2:#1f232d; --panel3:#262b36; --line:#2b3140;
+  --fg:#e9ecf3; --fg2:#98a2b3; --fg3:#6b7482;
+  --accent:#4e6ef2; --accent-d:#2932e1; --accent-soft:rgba(78,110,242,.16);
+  --ok:#35d07f; --warn:#ffb020; --err:#ff5c7c;
+  --radius:12px; --shadow:0 10px 34px rgba(0,0,0,.42);
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#f3f6fb; --panel:#ffffff; --panel2:#eef2f8; --panel3:#e5ebf4; --line:#dbe2ec;
+         --fg:#151a22; --fg2:#5b6675; --fg3:#8791a1; --shadow:0 10px 34px rgba(16,24,40,.10); }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);overflow:hidden;
+  font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:none}
+input,textarea,select{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);
+  border-radius:9px;padding:7px 10px;outline:none;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--panel3);border-radius:8px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--fg3);background-clip:content-box}
+
+#app{display:flex;flex-direction:column;height:100%}
+
+/* ---------- 标签栏 ---------- */
+.tabstrip{display:flex;align-items:flex-end;gap:4px;padding:6px 8px 0;background:var(--panel);
+  overflow-x:auto;overflow-y:hidden;flex:0 0 auto;scrollbar-width:none}
+.tabstrip::-webkit-scrollbar{display:none}
+.tab{display:flex;align-items:center;gap:8px;flex:0 0 auto;max-width:230px;padding:7px 10px;
+  border-radius:10px 10px 0 0;background:transparent;color:var(--fg2);border:1px solid transparent;
+  border-bottom:none;font-size:13px;cursor:default;user-select:none}
+.tab:hover{background:var(--panel2);color:var(--fg)}
+.tab.active{background:var(--bg);color:var(--fg);border-color:var(--line);box-shadow:0 -1px 0 var(--accent) inset}
+.tab .fav{width:14px;height:14px;border-radius:4px;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--accent),var(--accent-d));opacity:.85}
+.tab .ttl{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab .x{width:18px;height:18px;line-height:16px;text-align:center;border-radius:6px;color:var(--fg3);flex:0 0 auto}
+.tab .x:hover{background:var(--err);color:#fff}
+.tab-new{flex:0 0 auto;width:28px;height:28px;margin-bottom:4px;border-radius:9px;color:var(--fg2);
+  font-size:18px;line-height:1}
+.tab-new:hover{background:var(--panel2);color:var(--fg)}
+
+/* ---------- 导航栏 ---------- */
+.navbar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg);
+  border-bottom:1px solid var(--line);flex:0 0 auto}
+.icon-btn{width:34px;height:34px;border-radius:10px;color:var(--fg2);font-size:16px;line-height:1;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.icon-btn:hover:not(:disabled){background:var(--panel2);color:var(--fg)}
+.icon-btn:disabled{opacity:.32;cursor:not-allowed}
+#btnTools{width:auto;padding:0 12px;font-size:13px;font-weight:600;background:var(--accent-soft);
+  color:var(--accent);border:1px solid rgba(78,110,242,.35)}
+#btnTools:hover{background:var(--accent);color:#fff}
+.primary-btn{padding:8px 18px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-d));
+  color:#fff;font-weight:600;flex:0 0 auto}
+.primary-btn:hover{filter:brightness(1.1)}
+
+.omnibox{position:relative;flex:1 1 auto;display:flex;align-items:center;gap:6px;
+  background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:3px 6px 3px 4px}
+.omnibox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.omnibox .engine-badge{flex:0 0 auto;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;
+  background:linear-gradient(135deg,var(--accent),var(--accent-d));color:#fff;letter-spacing:.5px}
+#addr{flex:1 1 auto;background:transparent;border:none;padding:6px 4px;box-shadow:none!important}
+#addr:focus{box-shadow:none}
+.sugbox{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;padding:4px}
+.sug{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;font-size:13.5px;cursor:default}
+.sug .q{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sug .q b{color:var(--accent)}
+.sug.on,.sug:hover{background:var(--panel2)}
+.sug-hint{padding:6px 10px;font-size:12px;color:var(--fg3)}
+
+/* ---------- 页面工具条 ---------- */
+.pagebar{display:flex;align-items:center;gap:10px;padding:6px 12px;background:var(--panel);
+  border-bottom:1px solid var(--line);flex:0 0 auto;font-size:12.5px;color:var(--fg2)}
+.pagebar[hidden]{display:none}
+.seg{display:flex;background:var(--panel2);border-radius:9px;padding:2px;gap:2px}
+.seg button{padding:4px 11px;border-radius:7px;font-size:12.5px;color:var(--fg2)}
+.seg button:hover{color:var(--fg)}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.spacer{flex:1 1 auto}
+.pill{padding:3px 9px;border-radius:99px;background:var(--panel2);font-size:12px;color:var(--fg2);
+  border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:rgba(53,208,127,.35)}
+.pill.err{color:var(--err);border-color:rgba(255,92,124,.35)}
+.linkbtn{color:var(--accent);font-size:12.5px;padding:4px 8px;border-radius:8px}
+.linkbtn:hover{background:var(--accent-soft)}
+
+/* ---------- 视图 ---------- */
+#views{position:relative;flex:1 1 auto;overflow:hidden;background:var(--bg)}
+.page{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.page.on{display:flex}
+.page.scroll{overflow-y:auto;overflow-x:hidden}
+.frame{flex:1 1 auto;width:100%;border:none;background:#fff}
+.frame-note{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:12.5px;
+  background:rgba(255,176,32,.12);color:var(--warn);border-bottom:1px solid rgba(255,176,32,.3)}
+
+/* ---------- 新标签页 ---------- */
+.home{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;align-items:center;
+  padding:56px 24px 40px;gap:26px}
+.home h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-.5px}
+.home h1 span{background:linear-gradient(135deg,#4e6ef2,#7c5cff);-webkit-background-clip:text;
+  background-clip:text;-webkit-text-fill-color:transparent}
+.home .sub{color:var(--fg2);font-size:13px;margin-top:-16px}
+.homesearch{position:relative;width:min(680px,100%);display:flex;gap:8px}
+.homesearch input{padding:13px 16px;border-radius:13px;font-size:15px;background:var(--panel)}
+.homesearch button{padding:0 22px;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--accent-d));
+  color:#fff;font-weight:700;flex:0 0 auto}
+.quickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;
+  width:min(680px,100%)}
+.quick{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 8px;border-radius:14px;
+  background:var(--panel);border:1px solid var(--line);cursor:default;transition:.16s}
+.quick:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:var(--shadow)}
+.quick .ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent-d))}
+.quick .nm{font-size:12px;color:var(--fg2);text-align:center;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;max-width:100%}
+.histcard{width:min(680px,100%);background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;padding:8px 8px 10px}
+.histcard h3{margin:8px 10px;font-size:13px;color:var(--fg2);font-weight:600;
+  display:flex;align-items:center;gap:8px}
+.histrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:13px;cursor:default}
+.histrow:hover{background:var(--panel2)}
+.histrow .t{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.histrow .u{flex:0 0 auto;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--fg3);font-size:12px}
+.empty{color:var(--fg3);font-size:12.5px;padding:10px 12px}
+
+/* ---------- 搜索结果 ---------- */
+.serp{flex:1 1 auto;overflow-y:auto;padding:20px 26px 60px}
+.serp-inner{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.serp-head{display:flex;align-items:center;gap:10px;color:var(--fg2);font-size:12.5px;
+  padding-bottom:6px;border-bottom:1px solid var(--line)}
+.serp-card{padding:14px 16px;border-radius:13px;background:var(--panel);border:1px solid var(--line);
+  cursor:default;transition:.15s;display:block}
+.serp-card:hover{border-color:var(--accent);box-shadow:var(--shadow);transform:translateY(-1px)}
+.serp-title{font-size:16.5px;font-weight:650;color:#6d8ffb;line-height:1.45;margin-bottom:4px;
+  word-break:break-word}
+.serp-card:hover .serp-title{text-decoration:underline}
+.serp-url{font-size:12px;color:var(--ok);word-break:break-all;margin-bottom:6px}
+.serp-abs{font-size:13.5px;color:var(--fg2);line-height:1.7;word-break:break-word}
+mark{background:rgba(255,176,32,.28);color:inherit;border-radius:3px;padding:0 2px}
+
+/* ---------- 阅读模式 ---------- */
+.reader{flex:1 1 auto;overflow-y:auto;padding:26px 26px 80px}
+.reader-inner{max-width:760px;margin:0 auto;font-size:16.5px;line-height:1.85}
+.reader-inner h1{font-size:27px;line-height:1.35;margin:0 0 6px}
+.reader-inner h2{font-size:21px;margin:26px 0 8px}
+.reader-inner h3{font-size:17.5px;margin:20px 0 6px}
+.reader-inner p{margin:0 0 15px;word-break:break-word}
+.reader-inner li{margin:0 0 8px 4px}
+.reader-inner ul,.reader-inner ol{padding-left:24px;margin:0 0 15px}
+.reader-inner blockquote{margin:0 0 15px;padding:8px 16px;border-left:3px solid var(--accent);
+  background:var(--panel);border-radius:0 10px 10px 0;color:var(--fg2)}
+.reader-inner pre{background:var(--panel);padding:13px 15px;border-radius:11px;overflow-x:auto;
+  font-size:13.5px;line-height:1.6;border:1px solid var(--line)}
+.reader-inner code{background:var(--panel2);padding:1px 5px;border-radius:5px;font-size:.9em;
+  font-family:ui-monospace,Consolas,monospace}
+.reader-inner pre code{background:none;padding:0}
+.reader-inner a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(78,110,242,.4)}
+.reader-inner a:hover{border-bottom-color:var(--accent)}
+.reader-inner hr{border:none;border-top:1px solid var(--line);margin:22px 0}
+.reader-meta{max-width:760px;margin:0 auto 18px;font-size:12.5px;color:var(--fg3);
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* ---------- 错误页 ---------- */
+.errbox{max-width:680px;margin:48px auto;padding:26px;background:var(--panel);
+  border:1px solid rgba(255,92,124,.35);border-radius:16px}
+.errbox h2{margin:0 0 8px;font-size:19px;color:var(--err)}
+.errbox p{margin:0 0 14px;color:var(--fg2);font-size:13.5px;word-break:break-word}
+.errbox pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;
+  font-size:12.5px;overflow-x:auto;max-height:240px;color:var(--fg2);white-space:pre-wrap;word-break:break-word}
+.errbox .acts{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.btn{padding:8px 15px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);
+  font-size:13px;font-weight:600}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-d));color:#fff;border-color:transparent}
+.btn.primary:hover{filter:brightness(1.1);color:#fff}
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  height:100%;color:var(--fg2);font-size:13.5px}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--panel3);
+  border-top-color:var(--accent);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- 状态栏 ---------- */
+.statusbar{display:flex;align-items:center;gap:12px;padding:4px 14px;font-size:12px;
+  color:var(--fg3);background:var(--panel);border-top:1px solid var(--line);flex:0 0 auto;
+  min-height:26px;overflow:hidden}
+#statusText{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#statusRight{flex:0 0 auto;display:flex;gap:10px;align-items:center}
+
+/* ---------- 全屏（只留网页本身） ---------- */
+body.fullview .tabstrip,
+body.fullview .navbar,
+body.fullview .pagebar,
+body.fullview .statusbar{display:none!important}
+body.fullview #views{height:100vh}
+#fullExit{position:fixed;top:10px;right:10px;z-index:250;display:none;padding:8px 15px;
+  border-radius:10px;font-size:12.5px;font-weight:600;color:#fff;
+  background:rgba(18,22,30,.74);border:1px solid rgba(255,255,255,.24);
+  backdrop-filter:blur(7px);opacity:.5;transition:.18s}
+body.fullview #fullExit{display:block}
+#fullExit:hover{opacity:1;background:rgba(18,22,30,.92)}
+
+/* ---------- 抽屉 ---------- */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--panel);
+  border-left:1px solid var(--line);box-shadow:var(--shadow);z-index:200;display:flex;
+  flex-direction:column;transform:translateX(100%);transition:transform .22s ease}
+.drawer.on{transform:translateX(0)}
+.drawer[hidden]{display:none}
+.drawer-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);
+  flex:0 0 auto}
+.drawer-head h2{margin:0;font-size:15.5px;flex:1 1 auto}
+.drawer-body{flex:1 1 auto;overflow-y:auto;padding:14px 16px 40px}
+.sect{margin-bottom:10px;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--panel2)}
+.sect>summary{padding:11px 14px;font-weight:650;font-size:13.5px;cursor:pointer;list-style:none;
+  display:flex;align-items:center;gap:9px;user-select:none}
+.sect>summary::-webkit-details-marker{display:none}
+.sect>summary::before{content:"▸";color:var(--accent);font-size:12px;transition:.15s}
+.sect[open]>summary::before{transform:rotate(90deg)}
+.sect .body{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12.5px;color:var(--fg2)}
+.field .row{display:flex;gap:8px}
+.hint{font-size:12px;color:var(--fg3);line-height:1.65}
+.hint code{background:var(--panel3);padding:1px 5px;border-radius:5px;font-size:11.5px}
+.sect textarea{min-height:96px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;resize:vertical}
+.out{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;
+  font-size:13px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow-y:auto;
+  min-height:44px;color:var(--fg2)}
+.out.good{color:var(--fg)}
+.actrow{display:flex;gap:8px;flex-wrap:wrap}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg2)}
+.chk input{width:16px;height:16px;flex:0 0 auto;accent-color:var(--accent)}
+.diag-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.diag-tbl td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-all}
+.diag-tbl td:first-child{white-space:nowrap;color:var(--fg)}
+.badge-ok{color:var(--ok)} .badge-err{color:var(--err)}
+
+/* ---------- 提示气泡 ---------- */
+.toast{position:fixed;left:50%;bottom:52px;transform:translateX(-50%) translateY(12px);
+  background:var(--panel3);color:var(--fg);padding:10px 20px;border-radius:11px;font-size:13px;
+  box-shadow:var(--shadow);z-index:300;opacity:0;transition:.2s;pointer-events:none;
+  border:1px solid var(--line);max-width:80vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast[hidden]{display:none}
+
+/* ---------- 移动端 ---------- */
+html{-webkit-text-size-adjust:100%}
+button,.tab,.quick,.serp-card,.histrow,.sug,.linkbtn{touch-action:manipulation}
+@media (max-width: 860px){
+  .navbar{flex-wrap:wrap;row-gap:6px;padding:6px 8px;gap:6px}
+  .omnibox{order:10;flex:1 1 100%}
+  #btnGo{display:none}
+  .tabstrip{padding:5px 6px 0}
+  .tab{max-width:150px;padding:7px 9px}
+  .pagebar{flex-wrap:wrap;row-gap:6px;padding:6px 8px}
+  .pagebar>.spacer{display:none}
+  .home{padding:26px 14px 34px;gap:18px}
+  .home h1{font-size:25px}
+  .homesearch input{padding:12px 14px;font-size:16px}
+  .serp{padding:14px 12px 56px}
+  .reader{padding:16px 14px 64px}
+  .reader-inner{font-size:16px}
+  .drawer{width:100vw;border-left:none}
+  .errbox{margin:20px 12px;padding:18px}
+  input,textarea,select,#addr{font-size:16px}
+  .statusbar{font-size:11px;padding:4px 10px}
+}
+@media (max-width: 520px){
+  .quickgrid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+  .quick{padding:11px 6px}
+  .quick .ic{width:32px;height:32px;font-size:14px}
+  .home h1{font-size:22px}
+  .seg button{padding:5px 9px}
+  .linkbtn{padding:5px 6px}
+  .icon-btn{width:32px;height:32px}
+  .serp-title{font-size:15.5px}
+  #fullExit{top:8px;right:8px;padding:7px 12px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="tabstrip" id="tabstrip"></div>
+
+  <div class="navbar">
+    <button class="icon-btn" id="btnBack" title="后退 (Alt+←)">‹</button>
+    <button class="icon-btn" id="btnFwd" title="前进 (Alt+→)">›</button>
+    <button class="icon-btn" id="btnReload" title="刷新 (F5)">⟳</button>
+    <button class="icon-btn" id="btnHome" title="新标签页">⌂</button>
+    <div class="omnibox" id="omnibox">
+      <span class="engine-badge">百度</span>
+      <input id="addr" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+             enterkeyhint="go"
+             placeholder="输入网址，或输入关键词用百度搜索（Ctrl+L 聚焦）">
+      <div class="sugbox" id="sugbox" hidden></div>
+    </div>
+    <button class="primary-btn" id="btnGo">访问</button>
+    <button class="icon-btn" id="btnTools" title="百度开放 API 工具箱">API</button>
+  </div>
+
+  <div class="pagebar" id="pagebar" hidden>
+    <span>打开方式</span>
+    <div class="seg" id="modeSeg">
+      <button data-mode="render">代理渲染</button>
+      <button data-mode="reader">阅读</button>
+      <button data-mode="serp">搜索结果</button>
+      <button data-mode="direct">直连</button>
+    </div>
+    <span class="pill" id="srcPill">—</span>
+    <span class="spacer"></span>
+    <button class="linkbtn" id="btnSpeak" title="用百度语音合成朗读本页">🔊 朗读</button>
+    <button class="linkbtn" id="btnTranslatePage" title="用百度翻译 API 翻译本页">译</button>
+    <button class="linkbtn" id="btnFull" title="全屏显示本页（隐藏标签栏/地址栏，Esc 退出）">⛶ 全屏</button>
+    <button class="linkbtn" id="btnExternal" title="在系统浏览器中打开">↗ 外部打开</button>
+  </div>
+
+  <main id="views"></main>
+
+  <div class="statusbar">
+    <span id="statusText">就绪</span>
+    <span id="statusRight"></span>
+  </div>
+</div>
+
+<button id="fullExit" title="退出全屏">退出全屏 (Esc)</button>
+
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <h2>百度开放 API 工具箱</h2>
+    <button class="icon-btn" id="btnDrawerClose" title="关闭">✕</button>
+  </div>
+  <div class="drawer-body">
+
+    <details class="sect" open>
+      <summary>① 搜索联想词（百度 JSONP，免密钥）</summary>
+      <div class="body">
+        <div class="hint">直接调用百度搜索联想接口 <code>sugrec</code> / <code>su</code>（JSONP，不受 CORS 限制）。地址栏输入关键词时自动生效，这里可以单独测试。</div>
+        <div class="field"><label>测试关键词</label>
+          <div class="row"><input id="sugTestInput" value="百度开放平台"><button class="btn" id="sugTestBtn">查询</button></div>
+        </div>
+        <div class="out" id="sugTestOut">—</div>
+      </div>
+    </details>
+
+    <details class="sect">
+      <summary>② 百度翻译开放 API（需 APP ID + 密钥）</summary>
+      <div class="body">
+        <div class="hint">在 <a href="https://fanyi-api.baidu.com/product/11" target="_blank" rel="noopener" style="color:var(--accent)">百度翻译开放平台</a> 申请「通用文本翻译」后，把 APP ID 和密钥填进来。签名算法 <code>sign = md5(appid + q + salt + 密钥)</code> 已内置。</div>
+        <div class="field"><label>APP ID</label><input id="trAppid" placeholder="2020xxxxxxxx"></div>
+        <div class="field"><label>密钥</label><input id="trKey" type="password" placeholder="xxxxxxxxxxxxxxxx"></div>
+        <div class="actrow"><button class="btn primary" id="trSave">保存密钥</button>
+          <button class="btn" id="trClear">清空</button></div>
+        <div class="field"><label>翻译测试</label>
+          <div class="row">
+            <select id="trFrom" style="flex:0 0 106px">
+              <option value="auto">自动检测</option><option value="zh">中文</option>
+              <option value="en">英语</option><option value="jp">日语</option>
+              <option value="kor">韩语</option><option value="fra">法语</option><option value="de">德语</option>
+            </select>
+            <select id="trTo" style="flex:0 0 106px">
+              <option value="zh">中文</option><option value="en">英语</option>
+              <option value="jp">日语</option><option value="kor">韩语</option>
+              <option value="fra">法语</option><option value="de">德语</option>
+            </select>
+          </div>
+          <textarea id="trInput" placeholder="输入要翻译的文本…">Hello world. This browser really goes online.</textarea>
+          <div class="actrow"><button class="btn primary" id="trRun">翻译</button></div>
+        </div>
+        <div class="out" id="trOut">—</div>
+      </div>
+    </details>
+
+    <details class="sect">
+      <summary>③ 百度语音合成 TTS（需 API Key + Secret Key）</summary>
+      <div class="body">
+        <div class="hint">在 <a href="https://ai.baidu.com/tech/speech/tts" target="_blank" rel="noopener" style="color:var(--accent)">百度智能云 → 语音技术</a> 创建应用后填入。先换取 <code>access_token</code>，再调用 <code>tsn.baidu.com/text2audio</code> 朗读当前页面正文（自动分段）。</div>
+        <div class="field"><label>API Key</label><input id="ttsAk" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx"></div>
+        <div class="field"><label>Secret Key</label><input id="ttsSk" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></div>
+        <div class="field"><label>发音人</label>
+          <select id="ttsPer">
+            <option value="0">0 度小美（女声）</option><option value="1">1 度小宇（男声）</option>
+            <option value="3">3 度逍遥（男声）</option><option value="4">4 度丫丫（童声）</option>
+          </select>
+        </div>
+        <div class="actrow"><button class="btn primary" id="ttsSave">保存并获取 token</button>
+          <button class="btn" id="ttsSpeak">朗读当前页</button>
+          <button class="btn" id="ttsStop">停止</button></div>
+        <div class="out" id="ttsOut">—</div>
+      </div>
+    </details>
+
+    <details class="sect">
+      <summary>④ 上网通道（CORS 代理 / 超时 / 渲染选项）</summary>
+      <div class="body">
+        <div class="hint">单文件网页想读取其它站点，必须经过允许跨域的转发通道。格式：<code>名称|URL模板</code>，模板里用 <code>{url}</code> 占位（会被 URL 编码）；行尾加 <code>|json</code> 表示响应是 <code>{"contents":"..."}</code> 结构。自建代理请填 <code>本地|http://127.0.0.1:8787/?url={url}</code>。</div>
+        <div class="field"><label>通道列表（按顺序失败重试）</label>
+          <textarea id="pxList" spellcheck="false"></textarea>
+        </div>
+        <div class="field"><label>单个通道超时（毫秒）</label><input id="pxTimeout" type="number" min="3000" step="1000"></div>
+        <div class="field"><label>新页面默认打开方式</label>
+          <select id="pxMode">
+            <option value="render">代理渲染（还原网页，推荐）</option>
+            <option value="reader">阅读模式（只取正文，最稳）</option>
+            <option value="direct">直连 iframe（不中转，多数站点会拒绝嵌入）</option>
+          </select>
+        </div>
+        <label class="chk"><input type="checkbox" id="pxScripts"> 保留目标网站的脚本（SPA 站点可能需要，风险自负）</label>
+        <label class="chk"><input type="checkbox" id="pxDirectFull"> 直连 iframe 默认全屏（隐藏标签栏与地址栏，Esc 退出）</label>
+        <div class="actrow"><button class="btn primary" id="pxSave">保存设置</button>
+          <button class="btn" id="pxReset">恢复默认</button></div>
+      </div>
+    </details>
+
+    <details class="sect">
+      <summary>⑤ 本地中继（★ 强烈推荐，一条命令搞定）</summary>
+      <div class="body">
+        <div class="hint">
+          本文件是纯前端，跨域读网页全靠转发。公共免费转发实测很不稳定（成功率约三分之一，抓 1.6MB 的百度结果页经常直接失败），
+          所以最靠谱的办法是自备一条中继。三条路，按自己的条件选：<br>
+          <b>① 有电脑（推荐）</b>：下载下面的 <code>baidu-browser-relay.mjs</code>，执行 <code>node baidu-browser-relay.mjs</code>，
+          第 ④ 节第一条通道已经内置 <code>127.0.0.1:8787</code>，刷新即可。<br>
+          <b>② 只有手机 / 没有终端（★ 推荐 Cloudflare Pages）</b>：把本文件里的
+          <code>_worker.js</code> 和 <code>index.html</code> 放进同一个 GitHub 仓库，在 Cloudflare 控制台用
+          「连接到 Git」部署成 Pages 项目，得到 <code>https://你的项目.pages.dev</code>。
+          这个域名同时装着浏览器本体和转发中继，<b>页面启动时会自动识别并接入</b>，手机打开即可上网，零配置。<br>
+          <span style="color:var(--warn)">注意：别用 Cloudflare Workers 的 <code>*.workers.dev</code> —— 实测在本网络被 DNS 污染
+          （解析到 Twitter/Facebook 的 IP、连接超时）；<code>*.pages.dev</code> 实测正常可达。</span><br>
+          <b>③ 手机 + 同一 Wi-Fi 下的电脑</b>：把 <code>baidu-browser.html</code> 和 <code>baidu-browser-relay.mjs</code> 放在同一目录，
+          电脑上执行 <code>node baidu-browser-relay.mjs --lan</code>，终端会打印类似
+          <code>http://192.168.1.7:8787/baidu-browser.html</code>，手机浏览器直接打开这个地址即可
+          （中继会把 HTML 一并发出去，所以不存在 file:// 的混合内容拦截），再把通道写成
+          <code>http://192.168.1.7:8787/?url={url}</code>。<br>
+          中继只做转发：本机版只监听 127.0.0.1（加 <code>--lan</code> 才对外），不落盘、不上传任何数据。
+        </div>
+        <div class="actrow">
+          <button class="btn primary" id="relayDownload">下载中继脚本</button>
+          <button class="btn" id="relayCopy">复制中继脚本</button>
+          <button class="btn" id="relayTest">测试中继是否在跑</button>
+          <button class="btn" id="workerCopy">复制云端中继代码（Pages 版 _worker.js）</button>
+        </div>
+        <div class="out" id="relayOut">尚未生成。点上面的按钮即可（手机浏览器也能复制）。</div>
+      </div>
+    </details>
+
+    <details class="sect">
+      <summary>⑥ 连通性自检</summary>
+      <div class="body">
+        <div class="hint">逐个测试上网通道与百度接口，确认哪条链路在当前网络可用。</div>
+        <div class="actrow"><button class="btn primary" id="diagRun">开始自检</button></div>
+        <div id="diagOut"><div class="empty">尚未运行</div></div>
+      </div>
+    </details>
+
+    <details class="sect">
+      <summary>⑦ 使用说明</summary>
+      <div class="body">
+        <div class="hint">
+          <b>地址栏</b>：输入域名/网址直接打开；输入中文或词组会用百度搜索并解析结果列表。<br>
+          <b>打开方式</b>：每个页面顶部都能一键切换四种方式——<br>
+          · <b>代理渲染</b>：把抓到的 HTML 注入沙箱 iframe，图片 CSS 仍从原站加载，点击链接在本浏览器内继续跳转；<br>
+          · <b>阅读</b>：抽取正文（r.jina.ai 与通道同时发车，谁先成功用谁），适合看文章；<br>
+          · <b>搜索结果</b>：解析百度 SERP 成卡片；<br>
+          · <b>直连</b>：不中转，站点未设 <code>X-Frame-Options</code> 时最快。<br>
+          <b>快捷键</b>：Ctrl+L 地址栏 · Ctrl+T 新标签 · Ctrl+W 关闭 · F5 刷新 · Alt+←/→ 前进后退。<br>
+          <b>关于「真上网」</b>：本文件是纯前端单文件，跨域读取网页受浏览器同源策略限制，必须经第 ④ 节的转发通道。
+          公共免费通道实测很不稳定，<b>请优先按第 ⑤ 节自备一条中继</b>（电脑跑 30 行 Node，或浏览器里部署 Cloudflare Worker）。<br>
+          <b>手机上怎么用</b>：界面已做移动端适配（窄屏自动折行、按钮加大、联想词支持触屏点选）。
+          手机没有终端时推荐这条路：<b>把本页部署到 Cloudflare Pages（带 _worker.js，见第 ⑤ 节）</b>，
+          得到 <code>https://xxx.pages.dev</code>，手机打开即可上网，页面会自动识别本站中继，零配置。<br>
+          其它可选：① 装 Termux（安卓）或 iSH（iOS）跑 <code>node baidu-browser-relay.mjs</code>；
+          ② 家里电脑跑 <code>node baidu-browser-relay.mjs --lan</code>，手机连同一 Wi-Fi 打开终端打印的
+          <code>http://电脑IP:8787/baidu-browser.html</code>。<br>
+          什么都不想弄的话，手机也能用「直连」模式打开允许嵌入的网站，以及百度联想词（JSONP 免中继）。<br>
+          <b>免中继可直接用的</b>：百度搜索联想词（JSONP）、直连 iframe 能嵌入的站点。
+        </div>
+      </div>
+    </details>
+
+  </div>
+</aside>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+
+/* =========================================================================
+ * 0. 小工具
+ * ====================================================================== */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function escAttr(s) { return esc(s).replace(/[\r\n]+/g, ' '); }
+
+function toast(msg, ms) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  requestAnimationFrame(() => t.classList.add('on'));
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => {
+    t.classList.remove('on');
+    setTimeout(() => { t.hidden = true; }, 220);
+  }, ms || 2200);
+}
+function setStatus(text) { $('#statusText').textContent = text; }
+function setStatusRight(text) { $('#statusRight').textContent = text || ''; }
+function fmtTime(ts) {
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function hostOf(url) {
+  try { return new URL(url).hostname; } catch (e) { return String(url || '').slice(0, 40); }
+}
+function absolutize(href, base) {
+  const h = String(href == null ? '' : href).trim();
+  if (!h) return '';
+  try { return new URL(h, base).href; } catch (e) { return h; }
+}
+
+/* =========================================================================
+ * 1. MD5（百度翻译签名用）—— 已用 Node crypto 校验 13 组用例
+ * ====================================================================== */
+function rotl(x, c) { return ((x << c) | (x >>> (32 - c))) >>> 0; }
+function md5(input) {
+  const bytes = new TextEncoder().encode(String(input));
+  const bitLen = bytes.length * 8;
+  const padLen = (((bytes.length + 8) >> 6) + 1) << 6;
+  const buf = new Uint8Array(padLen);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(padLen - 8, bitLen >>> 0, true);
+  dv.setUint32(padLen - 4, Math.floor(bitLen / 4294967296) >>> 0, true);
+
+  const S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+             5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+             4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+             6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+  const K = [];
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (let off = 0; off < padLen; off += 64) {
+    const M = new Uint32Array(16);
+    for (let i = 0; i < 16; i++) M[i] = dv.getUint32(off + i * 4, true);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      B = (B + rotl(F, S[i])) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  let out = '';
+  const vs = [a0, b0, c0, d0];
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) out += ((vs[i] >>> (j * 8)) & 0xff).toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+/* =========================================================================
+ * 2. 本地存储（file:// 下可能不可用，降级为内存）
+ * ====================================================================== */
+const store = (function () {
+  try {
+    localStorage.setItem('__probe__', '1');
+    localStorage.removeItem('__probe__');
+    return localStorage;
+  } catch (e) {
+    const mem = {};
+    return {
+      getItem: k => (Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null),
+      setItem: (k, v) => { mem[k] = String(v); },
+      removeItem: k => { delete mem[k]; }
+    };
+  }
+})();
+
+const LS_SETTINGS = 'dsh_baidu_browser_settings_v1';
+const LS_HISTORY = 'dsh_baidu_browser_history_v1';
+
+/* 通道顺序：本地中继优先（没启动会立刻失败并自动跳到下一条），再试公共通道。
+   实测（2026 年初）：allorigins 的 /get 时好时坏，/raw、codetabs、corsproxy.io 基本已停用或需要密钥；
+   所以「本地中继」才是稳定方案，脚本见工具箱 ⑤。 */
+const DEFAULT_PROXY_LINES = [
+  '# 本地中继（先跑起来最稳，见工具箱 ⑤）：node baidu-browser-relay.mjs',
+  '本地中继|http://127.0.0.1:8787/?url={url}',
+  'allorigins-get|https://api.allorigins.win/get?url={url}|json',
+  'allorigins-raw|https://api.allorigins.win/raw?url={url}',
+  'codetabs|https://api.codetabs.com/v1/proxy?quest={url}',
+  'corsproxy.io|https://corsproxy.io/?url={url}'
+].join('\n');
+
+/* 本地中继源码：纯 Node 内置模块，零依赖。工具箱 ⑤ 可以下载/复制它。 */
+const RELAY_PORT = 8787;
+const RELAY_SOURCE = [
+  '// baidu-browser-relay.mjs —— 百度浏览器本地中继（可选，零依赖）',
+  '// 用法：  node baidu-browser-relay.mjs',
+  '// 手机用：  node baidu-browser-relay.mjs --lan',
+  '//          然后手机打开 http://<电脑IP>:8787/baidu-browser.html （和本脚本放同一目录）',
+  '// 通道写法： http://127.0.0.1:8787/?url={url}',
+  "import http from 'node:http';",
+  "import os from 'node:os';",
+  "import path from 'node:path';",
+  "import { readFile } from 'node:fs/promises';",
+  '',
+  'const PORT = ' + RELAY_PORT + ';',
+  'const ROOT = process.cwd();',
+  "const LAN = process.argv.includes('--lan');",
+  "const HOST = LAN ? '0.0.0.0' : '127.0.0.1';",
+  "const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';",
+  '',
+  'http.createServer(async (req, res) => {',
+  "  const u = new URL(req.url, 'http://127.0.0.1:' + PORT);",
+  "  res.setHeader('access-control-allow-origin', '*');",
+  "  res.setHeader('access-control-allow-headers', '*');",
+  "  res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS');",
+  "  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }",
+  "  const target = u.searchParams.get('url');",
+  '  if (!target) {',
+  '    // 没有 url 参数时：把同目录的 .html 文件发出去，手机就能直接用 http 打开本浏览器',
+  '    // （file:// 页面去 fetch http://局域网IP 会被浏览器按混合内容拦掉）',
+  '    try {',
+  "      const rel = decodeURIComponent(u.pathname === '/' ? '/baidu-browser.html' : u.pathname);",
+  '      const file = path.resolve(ROOT, \'.\' + rel);',
+  "      const ext = path.extname(file).toLowerCase();",
+  "      if ((ext === '.html' || ext === '.htm') && file.startsWith(ROOT)) {",
+  '        const buf = await readFile(file);',
+  "        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });",
+  '        res.end(buf);',
+  '        return;',
+  '      }',
+  '    } catch (e) { /* 落到下面的用法说明 */ }',
+  "    res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });",
+  "    res.end('用法： http://127.0.0.1:' + PORT + '/?url=<编码后的目标地址>');",
+  '    return;',
+  '  }',
+  '  try {',
+  '    const chunks = [];',
+  "    if (req.method === 'POST') { for await (const c of req) chunks.push(c); }",
+  '    const r = await fetch(target, {',
+  "      method: req.method === 'POST' ? 'POST' : 'GET',",
+  '      headers: {',
+  "        'user-agent': UA,",
+  "        'accept': 'text/html,application/xhtml+xml,application/json,*/*;q=0.8',",
+  "        'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',",
+  "        'content-type': req.headers['content-type'] || 'application/x-www-form-urlencoded'",
+  '      },',
+  "      body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,",
+  "      redirect: 'follow'",
+  '    });',
+  '    const buf = Buffer.from(await r.arrayBuffer());',
+  '    res.writeHead(200, {',
+  "      'content-type': r.headers.get('content-type') || 'text/html; charset=utf-8',",
+  "      'x-relay-status': String(r.status),",
+  "      'cache-control': 'no-store'",
+  '    });',
+  '    res.end(buf);',
+  '  } catch (e) {',
+  "    res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' });",
+  "    res.end('中继失败： ' + (e && e.message ? e.message : String(e)));",
+  '  }',
+  "}).listen(PORT, HOST, () => {",
+  "  console.log('本地中继已启动： http://127.0.0.1:' + PORT + '/?url=<目标地址>');",
+  '  if (LAN) {',
+  '    const nets = os.networkInterfaces();',
+  '    for (const name of Object.keys(nets)) {',
+  '      for (const n of nets[name] || []) {',
+  "        if (n.family === 'IPv4' && !n.internal) {",
+  "          console.log('手机打开这个： http://' + n.address + ':' + PORT + '/baidu-browser.html');",
+  "          console.log('通道写法： http://' + n.address + ':' + PORT + '/?url={url}');",
+  '        }',
+  '      }',
+  '    }',
+  '    console.log(\'（若 Windows 弹防火墙提示，请允许"专用网络"）\');',
+  '  }',
+  '});',
+  ''
+].join('\n');
+
+/* 云端中继 —— Cloudflare Pages 高级模式（_worker.js）。
+   为什么不用 Worker：实测 *.workers.dev 在本网络被 DNS 污染（解析到 Twitter/Facebook 的 IP，连接超时），
+   而 *.pages.dev 正常可达；而且 Pages 能把「浏览器本体 + 中继」放在同一个域名下，一举两得。 */
+const WORKER_SOURCE = [
+  '// _worker.js —— Cloudflare Pages 高级模式：同域名同时提供「浏览器本体」和「中继」',
+  '// 部署（不需要终端）：把本文件和 index.html 放在同一个 GitHub 仓库根目录，',
+  '//   打开 dash.cloudflare.com → Workers 和 Pages → 创建 → Pages → 连接到 Git → 选这个仓库',
+  '//   框架预设 None，构建命令留空，构建输出目录填 / ，保存并部署。',
+  '//   得到 https://你的项目.pages.dev —— 打开它就行，中继就在同一个域名上，页面会自动识别。',
+  "const CORS = {",
+  "  'access-control-allow-origin': '*',",
+  "  'access-control-allow-headers': '*',",
+  "  'access-control-allow-methods': 'GET,POST,OPTIONS'",
+  '};',
+  "const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';",
+  '',
+  'export default {',
+  '  async fetch(request, env) {',
+  '    const u = new URL(request.url);',
+  '',
+  '    // 1) 健康检查： /?ping=1 → pong   （页面启动时会用它自动识别本站中继）',
+  "    if (u.searchParams.has('ping')) {",
+  "      return new Response('pong', { headers: { ...CORS, 'content-type': 'text/plain; charset=utf-8' } });",
+  '    }',
+  '',
+  '    // 2) 中继： /?url=<编码后的目标地址>',
+  "    const target = u.searchParams.get('url');",
+  '    if (target) {',
+  "      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });",
+  '      if (!/^https?:\\/\\//i.test(target)) {',
+  "        return new Response('url 参数必须是 http(s) 地址', { status: 400, headers: CORS });",
+  '      }',
+  '      try {',
+  '        const r = await fetch(target, {',
+  "          method: request.method === 'POST' ? 'POST' : 'GET',",
+  '          headers: {',
+  "            'user-agent': UA,",
+  "            'accept': 'text/html,application/xhtml+xml,application/json,*/*;q=0.8',",
+  "            'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',",
+  "            'content-type': request.headers.get('content-type') || 'application/x-www-form-urlencoded'",
+  '          },',
+  "          body: request.method === 'POST' ? await request.arrayBuffer() : undefined,",
+  "          redirect: 'follow'",
+  '        });',
+  '        const body = await r.arrayBuffer();',
+  '        return new Response(body, {',
+  '          headers: {',
+  '            ...CORS,',
+  "            'content-type': r.headers.get('content-type') || 'text/html; charset=utf-8',",
+  "            'x-relay-status': String(r.status),",
+  "            'cache-control': 'no-store'",
+  '          }',
+  '        });',
+  '      } catch (e) {',
+  "        return new Response('中继失败： ' + (e && e.message ? e.message : String(e)), {",
+  '          status: 502,',
+  "          headers: { ...CORS, 'content-type': 'text/plain; charset=utf-8' }",
+  '        });',
+  '      }',
+  '    }',
+  '',
+  '    // 3) 其它请求 → 交给静态资源（index.html 等）。缺了这一步整个站点都会 404。',
+  '    if (env && env.ASSETS) return env.ASSETS.fetch(request);',
+  "    return new Response('用法： /?url=<编码后的目标地址>', {",
+  '      status: 404,',
+  "      headers: { ...CORS, 'content-type': 'text/plain; charset=utf-8' }",
+  '    });',
+  '  }',
+  '};',
+  ''
+].join('\n');
+
+const DEFAULT_SETTINGS = {
+  proxies: DEFAULT_PROXY_LINES,
+  timeout: 15000,
+  defaultMode: 'render',
+  keepScripts: false,
+  directFull: false,
+  translateAppid: '',
+  translateKey: '',
+  ttsAk: '',
+  ttsSk: '',
+  ttsToken: '',
+  ttsExpire: 0,
+  ttsPer: '0'
+};
+
+function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(store.getItem(LS_SETTINGS) || '{}') || {}; } catch (e) { s = {}; }
+  return Object.assign({}, DEFAULT_SETTINGS, s);
+}
+let settings = loadSettings();
+function saveSettings() {
+  try { store.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch (e) { /* 忽略 */ }
+}
+
+/* 把「名称|模板|json」文本解析成通道对象 */
+function parseProxies(text) {
+  const out = [];
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const t = line.trim();
+    if (!t || t.charAt(0) === '#') return;
+    const parts = t.split('|').map(x => x.trim());
+    let name = 'channel';
+    let url = '';
+    if (parts.length >= 2) { name = parts[0] || name; url = parts[1]; }
+    else { url = parts[0]; name = hostOf(parts[0]) || name; }
+    if (!url) return;
+    const json = parts.slice(2).some(x => /^json$/i.test(x));
+    out.push({ name: name, url: url, json: json });
+  });
+  return out;
+}
+function proxyUrlOf(p, target) {
+  return p.url.indexOf('{url}') >= 0
+    ? p.url.replace('{url}', encodeURIComponent(target))
+    : p.url + encodeURIComponent(target);
+}
+
+/* =========================================================================
+ * 3. 网络层
+ * ====================================================================== */
+function decodeBytes(buf, hint) {
+  const bytes = new Uint8Array(buf);
+  const head = new TextDecoder('utf-8', { fatal: false })
+    .decode(bytes.subarray(0, Math.min(bytes.length, 4096)));
+  let cs = hint || null;
+  if (!cs) {
+    const m = head.match(/charset\s*=\s*["']?\s*([\w+:.\-]+)/i);
+    if (m) cs = m[1];
+  }
+  if (!cs && bytes.length > 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) cs = 'utf-8';
+  const tryDec = c => { try { return new TextDecoder(c).decode(buf); } catch (e) { return null; } };
+  if (cs) { const t = tryDec(cs); if (t != null) return t; }
+  const t2 = tryDec('utf-8');
+  return t2 != null ? t2 : '';
+}
+
+async function fetchText(url, opts) {
+  const o = opts || {};
+  const ms = o.ms || settings.timeout || 15000;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, ms);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: ctl.signal,
+      redirect: 'follow',
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer'
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (res.statusText || ''));
+    const ct = res.headers.get('content-type') || '';
+    const ctCharset = (ct.match(/charset\s*=\s*["']?\s*([\w+:.\-]+)/i) || [])[1] || null;
+    const buf = await res.arrayBuffer();
+    return { text: decodeBytes(buf, o.charset || ctCharset), status: res.status, url: res.url };
+  } catch (e) {
+    if (e && (e.name === 'AbortError' || /aborted/i.test(String(e.message || '')))) {
+      throw new Error('请求超时（' + ms + 'ms）');
+    }
+    throw new Error((e && e.message) || String(e));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* 所有通道同时发车，谁先给出可用内容就用谁。
+   公共免费转发实测成功率只有三分之一左右，串行等只会白等；并行才能让「没终端可跑中继」的
+   手机用户也能抢到一条能用的链路。本地中继若在跑，通常最快赢。 */
+async function proxyFetch(target, opts) {
+  const o = opts || {};
+  const list = parseProxies(settings.proxies);
+  if (!list.length) throw new Error('没有可用的上网通道，请在 API 工具箱第 ④ 节配置');
+  const ms = o.ms || settings.timeout || 15000;
+  const errors = [];
+
+  const attempt = async p => {
+    const r = await fetchText(proxyUrlOf(p, target), { ms: ms });
+    let text = r.text;
+    if (p.json) {
+      try {
+        const j = JSON.parse(text);
+        if (j && typeof j.contents === 'string') text = j.contents;
+      } catch (e) { /* 保留原文 */ }
+    }
+    if (!text || !text.trim()) throw new Error('响应为空');
+    return { text: text, channel: p.name };
+  };
+
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let failed = 0;
+    list.forEach(p => {
+      attempt(p).then(v => {
+        if (done) return;
+        done = true;
+        resolve(v);
+      }, e => {
+        if (done) return;
+        failed++;
+        errors.push(p.name + '：' + ((e && e.message) || e));
+        if (failed === list.length) {
+          const err = new Error('全部上网通道均失败（' + list.length + ' 条已并行尝试）');
+          err.channelErrors = errors;
+          reject(err);
+        }
+      });
+    });
+  });
+}
+
+/* JSONP：<script> 不受 CORS 限制，用于百度搜索联想等接口 */
+let jsonpSeq = 0;
+function jsonp(baseUrl, opts) {
+  const o = opts || {};
+  const cbParam = o.cbParam || 'cb';
+  const ms = o.ms || 7000;
+  return new Promise((resolve, reject) => {
+    const name = '__dsh_cb_' + (++jsonpSeq) + '_' + Date.now();
+    const script = document.createElement('script');
+    let settled = false;
+    const cleanup = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { delete window[name]; } catch (e) { window[name] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    const timer = setTimeout(() => { cleanup(); reject(new Error('JSONP 超时（' + ms + 'ms）')); }, ms);
+    window[name] = function (data) { cleanup(); resolve(data); };
+    script.onerror = function () { cleanup(); reject(new Error('JSONP 请求失败（网络或接口不可达）')); };
+    script.async = true;
+    script.src = baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + cbParam + '=' + name;
+    document.head.appendChild(script);
+  });
+}
+
+/* 百度搜索联想：sugrec 为主，su 兜底 */
+async function baiduSuggest(keyword) {
+  const q = String(keyword || '').trim();
+  if (!q) return [];
+  const out = [];
+  const seen = new Set();
+  const push = w => {
+    const t = String(w == null ? '' : w).trim();
+    if (!t || seen.has(t)) return;
+    seen.add(t);
+    out.push(t);
+  };
+  try {
+    const data = await jsonp('https://www.baidu.com/sugrec?prod=pc&wd=' + encodeURIComponent(q));
+    if (data) {
+      if (Array.isArray(data.g)) data.g.forEach(it => push(it && it.q));
+      if (Array.isArray(data.s)) data.s.forEach(push);
+    }
+  } catch (e) { /* 试下一个 */ }
+  if (!out.length) {
+    try {
+      const data = await jsonp('https://sp0.baidu.com/5a1Fazu8AA54nxGko9WTAnF6hhy/su?wd='
+        + encodeURIComponent(q) + '&json=1&p=3&ie=utf-8');
+      if (data && Array.isArray(data.s)) data.s.forEach(push);
+    } catch (e) { /* 静默 */ }
+  }
+  return out.slice(0, 10);
+}
+
+/* =========================================================================
+ * 4. 地址解析
+ * ====================================================================== */
+function parseInput(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return { type: 'home' };
+  const low = s.toLowerCase();
+  if (low === 'about:home' || low === 'about:newtab' || low === 'about:blank' || low === 'newtab') {
+    return { type: 'home' };
+  }
+  if (/^[a-z][a-z0-9+.\-]*:\/\//i.test(s)) return { type: 'url', url: s };
+  if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?([\/?#]|$)/i.test(s)) {
+
+    return { type: 'url', url: 'http://' + s };
+  }
+  if (/^\d{1,3}(\.\d{1,3}){3}(:\d+)?([\/?#]|$)/.test(s)) return { type: 'url', url: 'http://' + s };
+  if (!/\s/.test(s) && /^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)+(:\d+)?([\/?#].*)?$/i.test(s)
+      && /\.[a-z]{2,}/i.test(s)) {
+    return { type: 'url', url: 'https://' + s };
+  }
+  return { type: 'query', query: s };
+}
+
+function baiduSearchUrl(query, extra) {
+  return 'https://www.baidu.com/s?ie=utf-8&wd=' + encodeURIComponent(query) + (extra || '');
+}
+function pickMode(url) {
+  try {
+    const u = new URL(url);
+    if (/(^|\.)baidu\.com$/i.test(u.hostname) && /^\/s\/?$/.test(u.pathname)) return 'serp';
+  } catch (e) { /* 忽略 */ }
+  const m = settings.defaultMode;
+  return (m === 'reader' || m === 'direct' || m === 'render') ? m : 'render';
+}
+const MODE_LABEL = { render: '代理渲染', reader: '阅读模式', serp: '搜索结果', direct: '直连 iframe' };
+
+/* =========================================================================
+ * 5. 标签与状态
+ * ====================================================================== */
+const state = {
+  tabs: [],
+  activeId: null,
+  seq: 0,
+  autoFull: false,     /* 当前全屏是否由「直连默认全屏」设置自动进入的 */
+  history: loadHistory()
+};
+
+function loadHistory() {
+  try {
+    const arr = JSON.parse(store.getItem(LS_HISTORY) || '[]');
+    return Array.isArray(arr) ? arr.slice(0, 80) : [];
+  } catch (e) { return []; }
+}
+function historyAdd(entry) {
+  if (!entry || !entry.url) return;
+  const url = entry.url;
+  state.history = state.history.filter(h => h.url !== url);
+  state.history.unshift({ url: url, title: entry.title || url, mode: entry.mode || 'render', ts: Date.now() });
+  if (state.history.length > 80) state.history.length = 80;
+  try { store.setItem(LS_HISTORY, JSON.stringify(state.history)); } catch (e) { /* 忽略 */ }
+}
+
+function activeTab() {
+  for (let i = 0; i < state.tabs.length; i++) {
+    if (state.tabs[i].id === state.activeId) return state.tabs[i];
+  }
+  return null;
+}
+
+function createTab(url) {
+  const id = ++state.seq;
+  const pageEl = document.createElement('div');
+  pageEl.className = 'page';
+  const tab = { id: id, title: '新标签页', history: [], pos: -1, pageEl: pageEl, token: null, entry: null };
+  state.tabs.push(tab);
+  $('#views').appendChild(pageEl);
+  setActiveTab(id);
+  renderTabs();
+  if (url) navigate(tab, url, {}); else renderHome(tab);
+  return tab;
+}
+
+function closeTab(id) {
+  const i = state.tabs.findIndex(t => t.id === id);
+  if (i < 0) return;
+  const tab = state.tabs[i];
+  if (tab.pageEl.parentNode) tab.pageEl.parentNode.removeChild(tab.pageEl);
+  state.tabs.splice(i, 1);
+  if (state.tabs.length === 0) { createTab(); return; }
+  if (state.activeId === id) setActiveTab(state.tabs[Math.min(i, state.tabs.length - 1)].id);
+  renderTabs();
+}
+
+function setActiveTab(id) {
+  state.activeId = id;
+  state.tabs.forEach(t => t.pageEl.classList.toggle('on', t.id === id));
+  renderTabs();
+  syncToolbar();
+}
+
+function renderTabs() {
+  const strip = $('#tabstrip');
+  strip.innerHTML = '';
+  state.tabs.forEach(t => {
+    const d = document.createElement('div');
+    d.className = 'tab' + (t.id === state.activeId ? ' active' : '');
+    const fav = document.createElement('span');
+    fav.className = 'fav';
+    const ttl = document.createElement('span');
+    ttl.className = 'ttl';
+    ttl.textContent = t.title || '新标签页';
+    ttl.title = t.title || '';
+    const x = document.createElement('span');
+    x.className = 'x';
+    x.textContent = '×';
+    x.title = '关闭标签';
+    d.appendChild(fav); d.appendChild(ttl); d.appendChild(x);
+    d.addEventListener('mousedown', e => {
+      if (e.button === 1) { e.preventDefault(); closeTab(t.id); }
+    });
+    d.addEventListener('click', e => {
+      if (e.target === x) { closeTab(t.id); return; }
+      setActiveTab(t.id);
+    });
+    strip.appendChild(d);
+  });
+  const add = document.createElement('button');
+  add.className = 'tab-new';
+  add.textContent = '+';
+  add.title = '新标签页 (Ctrl+T)';
+  add.addEventListener('click', () => createTab());
+  strip.appendChild(add);
+}
+
+/* 同步地址栏 / 工具条到当前标签 */
+function syncToolbar() {
+  const tab = activeTab();
+  if (!tab) return;
+  const e = tab.entry;
+  $('#btnBack').disabled = !(tab.pos > 0);
+  $('#btnFwd').disabled = !(tab.pos >= 0 && tab.pos < tab.history.length - 1);
+  if (e && e.url) $('#addr').value = e.url;
+  else $('#addr').value = '';
+  const bar = $('#pagebar');
+  if (e && e.url) {
+    bar.hidden = false;
+    $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === e.mode));
+  } else {
+    bar.hidden = true;
+  }
+}
+
+/* =========================================================================
+ * 6. 导航
+ * ====================================================================== */
+
+/* ---- 全屏：只留网页本身 ---- */
+function setFullview(on) {
+  document.body.classList.toggle('fullview', !!on);
+  const b = $('#btnFull');
+  if (b) b.textContent = on ? '⛶ 退出全屏' : '⛶ 全屏';
+}
+function isFullview() { return document.body.classList.contains('fullview'); }
+/* 直连模式按设置自动进/退全屏；用户手动按的按钮状态不会被覆盖 */
+function syncAutoFull(entry) {
+  const want = !!settings.directFull && !!entry && entry.mode === 'direct';
+  if (want) { state.autoFull = true; setFullview(true); }
+  else if (state.autoFull) { state.autoFull = false; setFullview(false); }
+}
+
+async function navigate(tab, input, opts) {
+  const o = opts || {};
+  const parsed = parseInput(input);
+  if (parsed.type === 'home') {
+    tab.history = []; tab.pos = -1; tab.entry = null;
+    if (state.autoFull) { state.autoFull = false; setFullview(false); }
+    renderHome(tab);
+    syncToolbar();
+    renderTabs();
+    return;
+  }
+
+  let url, mode, title;
+  if (parsed.type === 'query') {
+    url = baiduSearchUrl(parsed.query);
+    mode = 'serp';
+    title = parsed.query + ' - 百度搜索';
+  } else {
+    url = parsed.url;
+    mode = o.mode || pickMode(url);
+    title = hostOf(url);
+  }
+  if (o.mode) mode = o.mode;
+
+  const entry = { url: url, mode: mode, title: title, query: parsed.type === 'query' ? parsed.query : '' };
+
+  if (o.push === false) {
+    if (tab.pos < 0) { tab.history.push(entry); tab.pos = 0; }
+    else tab.history[tab.pos] = entry;
+  } else {
+    tab.history = tab.history.slice(0, tab.pos + 1);
+    tab.history.push(entry);
+    tab.pos = tab.history.length - 1;
+  }
+  tab.entry = entry;
+  if (o.addHistory !== false) historyAdd(entry);
+
+  syncToolbar();
+  await loadEntry(tab, entry);
+}
+
+async function loadEntry(tab, entry) {
+  const page = tab.pageEl;
+  const token = {};
+  tab.token = token;
+  page.className = 'page on';
+  page.innerHTML = '';
+  page.dataset.mode = entry.mode;
+  $('#srcPill').textContent = MODE_LABEL[entry.mode] || entry.mode;
+  $('#srcPill').className = 'pill';
+  setStatus('正在加载 ' + entry.url + ' …');
+  setStatusRight(MODE_LABEL[entry.mode] || entry.mode);
+  syncAutoFull(entry);
+  page.appendChild(loadingNode(entry.url));
+
+  const t0 = performance.now();
+  try {
+    if (entry.mode === 'direct') {
+      renderDirect(tab, page, entry);
+    } else if (entry.mode === 'serp') {
+      await renderSerp(tab, page, entry, token);
+    } else if (entry.mode === 'reader') {
+      await renderReader(tab, page, entry, token);
+    } else {
+      await renderProxied(tab, page, entry, token);
+    }
+    if (tab.token !== token) return;
+    setStatus('已加载 · ' + hostOf(entry.url) + ' · 用时 ' + Math.round(performance.now() - t0) + ' ms');
+  } catch (e) {
+    if (tab.token !== token) return;
+    renderError(tab, page, entry, e);
+    setStatus('加载失败：' + ((e && e.message) || e));
+  }
+  if (tab.token === token) renderTabs();
+}
+
+function loadingNode(url) {
+  const box = document.createElement('div');
+  box.className = 'loading';
+  const sp = document.createElement('div');
+  sp.className = 'spin';
+  const t = document.createElement('div');
+  t.textContent = '正在通过上网通道加载 ' + hostOf(url) + ' …';
+  const s = document.createElement('div');
+  s.style.fontSize = '12px';
+  s.style.color = 'var(--fg3)';
+  s.textContent = '若长时间无响应，可切换为「阅读模式」或检查 API 工具箱里的通道';
+  box.appendChild(sp); box.appendChild(t); box.appendChild(s);
+  return box;
+}
+
+/* =========================================================================
+ * 7. 四种渲染方式
+ * ====================================================================== */
+
+/* ---- 7.1 直连 iframe ---- */
+function renderDirect(tab, page, entry) {
+  page.innerHTML = '';   /* 清掉 loading 节点，否则它会把 iframe 往下顶 */
+  page.appendChild(frameNote(
+    '直连模式：不经过转发通道。如果下面一片空白，说明 ' + hostOf(entry.url)
+    + ' 设置了 X-Frame-Options / CSP frame-ancestors 拒绝被嵌入，请改用「代理渲染」。'
+    + '　用工具条的「⛶ 全屏」可以隐藏标签栏和地址栏只留网页（Esc 退出），工具箱 ④ 里还能设成默认全屏。'));
+  const frame = document.createElement('iframe');
+  frame.className = 'frame';
+  frame.src = entry.url;
+  frame.referrerPolicy = 'no-referrer';
+  frame.setAttribute('allow', 'fullscreen');
+  page.appendChild(frame);
+  tab.title = hostOf(entry.url);
+  renderTabs();
+}
+
+function frameNote(text) {
+  const d = document.createElement('div');
+  d.className = 'frame-note';
+  const s = document.createElement('span');
+  s.textContent = text;
+  s.style.flex = '1 1 auto';
+  d.appendChild(s);
+  return d;
+}
+
+/* ---- 7.2 代理渲染：抓 HTML → 注入沙箱 iframe ---- */
+const BRIDGE_JS = [
+  '(function(){',
+  '  var send=function(o){try{parent.postMessage(Object.assign({__dshbrowser:1},o),"*");}catch(e){}};',
+  '  document.addEventListener("click",function(e){',
+  '    var t=e.target,a=t&&t.closest?t.closest("a[href]"):null;',
+  '    if(!a)return;',
+  '    var h=a.getAttribute("href")||"";',
+  '    if(!h||h.charAt(0)==="#"||/^javascript:/i.test(h))return;',
+  '    e.preventDefault();e.stopPropagation();',
+  '    send({type:"navigate",url:a.href,title:(a.textContent||"").trim().slice(0,90)});',
+  '  },true);',
+  '  document.addEventListener("submit",function(e){e.preventDefault();},true);',
+  '  window.addEventListener("keydown",function(e){if(e.key==="Escape")send({type:"escape"});});',
+  '  send({type:"ready",title:document.title||""});',
+  '})();'
+].join('\n');
+
+function buildSrcdoc(html, baseUrl, keepScripts) {
+  let out = String(html);
+  /* 去掉会阻止渲染的 CSP 声明 */
+  out = out.replace(/<meta[^>]+http-equiv\s*=\s*["']?Content-Security-Policy["']?[^>]*>/gi, '');
+  if (!keepScripts) {
+    out = out.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
+    out = out.replace(/<script\b[^>]*\/>/gi, '');
+    out = out.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    out = out.replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1=$2#$2');
+  }
+  const inject = [
+    '<base href="' + escAttr(baseUrl) + '">',
+    '<meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<style id="__dsh_bridge__">',
+    'html{overflow:auto!important}',
+    'body{margin:0;min-width:0!important;max-width:100%!important;overflow-wrap:break-word}',
+    'img,video,svg,iframe,table{max-width:100%!important;height:auto!important}',
+    '*{max-width:100vw}',
+    '<\/style>'
+  ].join('');
+  const bridge = '<scr' + 'ipt>' + BRIDGE_JS + '<\/scr' + 'ipt>';
+  if (/<head[^>]*>/i.test(out)) {
+    out = out.replace(/<head[^>]*>/i, m => m + inject + bridge);
+  } else if (/<html[^>]*>/i.test(out)) {
+    out = out.replace(/<html[^>]*>/i, m => m + '<head>' + inject + bridge + '</head>');
+  } else {
+    out = inject + bridge + out;
+  }
+  return out;
+}
+
+async function renderProxied(tab, page, entry, token) {
+  const res = await proxyFetch(entry.url);
+  if (tab.token !== token) return;
+  const title = extractTitle(res.text) || hostOf(entry.url);
+  tab.title = title;
+  page.innerHTML = '';
+  const note = frameNote('内容由通道「' + res.channel + '」转发，脚本已'
+    + (settings.keepScripts ? '保留' : '移除') + '；点击链接会在本浏览器内继续跳转。');
+  page.appendChild(note);
+  const frame = document.createElement('iframe');
+  frame.className = 'frame';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.setAttribute('referrerpolicy', 'no-referrer');
+  frame.srcdoc = buildSrcdoc(res.text, entry.url, settings.keepScripts);
+  page.appendChild(frame);
+  const pill = $('#srcPill');
+  pill.textContent = '通道：' + res.channel;
+  pill.className = 'pill ok';
+  setStatusRight('通道 ' + res.channel + ' · 抓取 ' + Math.round(res.text.length / 1024) + ' KB');
+  renderTabs();
+}
+
+function extractTitle(html) {
+  const m = String(html || '').match(/<title[^>]*>([\s\S]{0,300}?)<\/title\s*>/i);
+  if (!m) return '';
+  return m[1].replace(/\s+/g, ' ').trim();
+}
+
+/* ---- 7.3 百度搜索结果解析 ---- */
+async function renderSerp(tab, page, entry, token) {
+  const res = await proxyFetch(entry.url);
+  if (tab.token !== token) return;
+  const items = parseBaiduSerp(res.text);
+  if (!items.length) {
+    const err = new Error('未能从返回内容中解析出搜索结果');
+    err.detail = '百度可能返回了验证页，或通道改写了页面。返回片段：\n'
+      + res.text.slice(0, 600);
+    throw err;
+  }
+  page.innerHTML = '';
+  page.className = 'page on scroll';
+  const wrap = document.createElement('div');
+  wrap.className = 'serp';
+  const inner = document.createElement('div');
+  inner.className = 'serp-inner';
+
+  const head = document.createElement('div');
+  head.className = 'serp-head';
+  const qSpan = document.createElement('span');
+  qSpan.style.flex = '1 1 auto';
+  qSpan.textContent = '百度搜索「' + (entry.query || queryOf(entry.url)) + '」· 解析到 '
+    + items.length + ' 条结果 · 通道 ' + res.channel;
+  head.appendChild(qSpan);
+  const rawBtn = document.createElement('button');
+  rawBtn.className = 'linkbtn';
+  rawBtn.textContent = '渲染原始结果页';
+  rawBtn.addEventListener('click', () => {
+    navigate(tab, entry.url, { mode: 'render', push: false, addHistory: false });
+  });
+  head.appendChild(rawBtn);
+  inner.appendChild(head);
+
+  const kw = entry.query || queryOf(entry.url);
+  items.forEach(it => {
+    const card = document.createElement('div');
+    card.className = 'serp-card';
+    const t = document.createElement('div');
+    t.className = 'serp-title';
+    appendHighlighted(t, it.title, kw);
+    const u = document.createElement('div');
+    u.className = 'serp-url';
+    u.textContent = it.url;
+    const a = document.createElement('div');
+    a.className = 'serp-abs';
+    appendHighlighted(a, it.abstract || '（无摘要）', kw);
+    card.appendChild(t); card.appendChild(u); card.appendChild(a);
+    card.addEventListener('click', ev => {
+      if (ev.ctrlKey || ev.metaKey) { window.open(it.url, '_blank', 'noopener'); return; }
+      navigate(tab, it.url, {});
+    });
+    inner.appendChild(card);
+  });
+
+  wrap.appendChild(inner);
+  page.appendChild(wrap);
+  $('#srcPill').textContent = '通道：' + res.channel;
+  $('#srcPill').className = 'pill ok';
+  tab.title = (entry.query || queryOf(entry.url)) + ' - 百度搜索';
+  renderTabs();
+}
+
+function queryOf(url) {
+  try { return new URL(url).searchParams.get('wd') || ''; } catch (e) { return ''; }
+}
+
+function appendHighlighted(parent, text, keyword) {
+  const s = String(text || '');
+  const k = String(keyword || '').trim();
+  if (!k) { parent.appendChild(document.createTextNode(s)); return; }
+  const lower = s.toLowerCase();
+  const kl = k.toLowerCase();
+  let i = 0, idx;
+  while ((idx = lower.indexOf(kl, i)) >= 0) {
+    if (idx > i) parent.appendChild(document.createTextNode(s.slice(i, idx)));
+    const m = document.createElement('mark');
+    m.textContent = s.slice(idx, idx + kl.length);
+    parent.appendChild(m);
+    i = idx + kl.length;
+  }
+  if (i < s.length) parent.appendChild(document.createTextNode(s.slice(i)));
+}
+
+/* 百度 SERP 的结构随版本变化很大：2026 版把结果直接写在 #content_left 的子 div 上，
+   标题在 h3，真实地址在容器 mu 属性，而 data-tools 大多挂在广告组件上。
+   下面按「真实 URL 优先、标题去重、跳过站内占位」处理；实测 1.5MB 真页可稳定解析出 10 条左右。 */
+const SERP_JUNK_URL = /^(?:javascript:|about:|data:)|nourl\.ubs\.baidu\.com|recommend_list\.baidu\.com/i;
+const SERP_JUNK_TPL = /^(?:uer_feedback|recommend_list|new_baikan_index|app\/qrcode|app\/footer|image_grid_san)$/i;
+
+function parseBaiduSerp(html) {
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  const out = [];
+  const seenTitle = new Set();
+  const clean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const validUrl = u => {
+    u = clean(u);
+    if (!u || /^null$/i.test(u)) return '';
+    if (SERP_JUNK_URL.test(u)) return '';
+    if (!/^https?:\/\//i.test(u)) return '';
+    return u;
+  };
+  const push = (title, url, abs) => {
+    title = clean(title);
+    url = validUrl(url);
+    abs = clean(abs);
+    if (title.length < 2 || !url) return;
+    const key = title.toLowerCase();
+    if (seenTitle.has(key)) return;
+    seenTitle.add(key);
+    out.push({ title: title, url: url, abstract: abs.slice(0, 260) });
+  };
+  const toolsOf = el => {
+    if (!el || !el.querySelector) return null;
+    const t = (el.hasAttribute && el.hasAttribute('data-tools')) ? el : el.querySelector('[data-tools]');
+    if (!t) return null;
+    try { return JSON.parse(t.getAttribute('data-tools')); } catch (e) { return null; }
+  };
+  const snippetOf = (container, title) => {
+    if (!container || !container.querySelector) return '';
+    const absEl = container.querySelector(
+      '.c-abstract, [class*="c-abstract"], [class*="cosc-abstract"], [class*="content-right"],'
+      + '[class*="summary"], [class*="c-line-clamp2"], .c-span-last');
+    let t = absEl ? clean(absEl.textContent) : '';
+    if (t.length < 8) t = clean((container.textContent || '').replace(title || '\u0000', ' '));
+    return t;
+  };
+  const handle = container => {
+    if (!container || !container.querySelector) return;
+    const tpl = clean(container.getAttribute && container.getAttribute('tpl'));
+    if (tpl && SERP_JUNK_TPL.test(tpl)) return;
+    const h3 = container.querySelector('h3');
+    const a = (h3 && h3.querySelector('a[href]')) || container.querySelector('a[href]');
+    const tools = toolsOf(container);
+    let title = h3 ? clean(h3.textContent) : '';
+    if (title.length < 2 && tools && tools.title) title = clean(tools.title);
+    let url = validUrl(container.getAttribute && container.getAttribute('mu'));
+    if (!url && a) url = validUrl(absolutize(a.getAttribute('href'), 'https://www.baidu.com/'));
+    if (!url || title.length < 2) return;
+    let abs = snippetOf(container, title);
+    if (abs.length < 8 && tools) abs = clean(tools.abstract || tools.content || '');
+    push(title, url, abs);
+  };
+
+  /* ① 现代结构：#content_left 的直接子元素就是一条条结果 */
+  let containers = $$('#content_left > div', doc);
+  /* ② 旧结构（或结果被再包一层） */
+  if (!containers.length) {
+    containers = $$('#content_left div.result, #content_left div.c-container, div.result.c-container', doc);
+  }
+  containers.forEach(handle);
+
+  /* ③ 结果太少时兜底：扫 #content_left 里所有 h3，沿父链找 mu */
+  if (out.length < 5) {
+    $$('#content_left h3', doc).forEach(h3 => {
+      const a = h3.querySelector('a[href]');
+      if (!a) return;
+      let node = h3, mu = '';
+      while (node && node.id !== 'content_left') {
+        const v = node.getAttribute && node.getAttribute('mu');
+        if (v) { mu = v; break; }
+        node = node.parentElement;
+      }
+      const title = clean(h3.textContent);
+      push(title, validUrl(mu) || absolutize(a.getAttribute('href'), 'https://www.baidu.com/'),
+        snippetOf(node || h3, title));
+    });
+  }
+  return out.slice(0, 24);
+}
+
+/* ---- 7.4 阅读模式 ---- */
+async function renderReader(tab, page, entry, token) {
+  const r = await readerContent(entry.url);
+  if (tab.token !== token) return;
+  page.innerHTML = '';
+  page.className = 'page on scroll';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'reader';
+  const meta = document.createElement('div');
+  meta.className = 'reader-meta';
+  const pill = document.createElement('span');
+  pill.className = 'pill ok';
+  pill.textContent = '来源：' + r.source;
+  const link = document.createElement('button');
+  link.className = 'linkbtn';
+  link.textContent = entry.url.length > 70 ? entry.url.slice(0, 70) + '…' : entry.url;
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    navigate(tab, entry.url, { mode: 'render', push: false, addHistory: false });
+  });
+  meta.appendChild(pill); meta.appendChild(link);
+  wrap.appendChild(meta);
+
+  const inner = document.createElement('div');
+  inner.className = 'reader-inner';
+  if (r.title) {
+    const h1 = document.createElement('h1');
+    h1.textContent = r.title;
+    inner.appendChild(h1);
+  }
+  renderMarkdown(inner, r.markdown);
+  wrap.appendChild(inner);
+  page.appendChild(wrap);
+
+  /* 供朗读/翻译使用 */
+  tab.readerText = (r.title ? r.title + '\n\n' : '') + r.markdown;
+
+  tab.title = r.title || hostOf(entry.url);
+  $('#srcPill').textContent = '来源：' + r.source;
+  $('#srcPill').className = 'pill ok';
+  renderTabs();
+}
+
+/* 阅读模式：两条路同时发车，谁先给出可用正文就用谁。
+   （以前是先等 r.jina.ai 再回溯，实测 r.jina.ai 在国内经常连不上，会白等十几秒。） */
+function readerContent(url) {
+  const errs = [];
+
+  const viaJina = (async () => {
+    const jr = await fetchText('https://r.jina.ai/' + url, { ms: Math.min(settings.timeout || 15000, 9000) });
+    const md = (jr.text || '').trim();
+    if (md.length <= 40) throw new Error('返回内容过短');
+    if (/^\s*\{[\s\S]{0,120}"(error|code|detail)"/.test(md.slice(0, 400))) throw new Error('接口返回错误 JSON');
+    const title = (md.match(/^Title:\s*(.+)$/m) || [])[1] || '';
+    const cleaned = md.replace(/^Title:.*\n?/m, '').replace(/^URL Source:.*\n?/m, '')
+      .replace(/^Markdown Content:\s*\n?/m, '').trim();
+    return { markdown: cleaned, title: title.trim(), source: 'r.jina.ai' };
+  })();
+
+  const viaChannel = (async () => {
+    const res = await proxyFetch(url);
+    const art = extractArticle(res.text, url);
+    if (!art.markdown || art.markdown.length <= 30) throw new Error(res.channel + ' 未抽取到正文');
+    return { markdown: art.markdown, title: art.title, source: res.channel + '（正文抽取）' };
+  })();
+
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let failed = 0;
+    const onFail = (label, e) => {
+      if (done) return;
+      failed++;
+      errs.push(label + '：' + ((e && e.message) || e));
+      if (e && e.channelErrors) errs.push.apply(errs, e.channelErrors);
+      if (failed === 2) {
+        const err = new Error('阅读模式未能取得正文');
+        err.detail = errs.join('\n');
+        reject(err);
+      }
+    };
+    viaJina.then(v => { if (!done) { done = true; resolve(v); } }, e => onFail('r.jina.ai', e));
+    viaChannel.then(v => { if (!done) { done = true; resolve(v); } }, e => onFail('通道抓取', e));
+  });
+}
+
+function extractArticle(html, baseUrl) {
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  const title = (doc.querySelector('title') ? doc.querySelector('title').textContent : '')
+    .replace(/\s+/g, ' ').trim();
+  const textLenOf = n => (n.textContent || '').replace(/\s+/g, ' ').trim().length;
+  const linkLenOf = n => {
+    let len = 0;
+    $$('a', n).forEach(a => { len += (a.textContent || '').length; });
+    return len;
+  };
+  const densityOf = n => {
+    const total = textLenOf(n);
+    return total ? linkLenOf(n) / total : 1;
+  };
+
+  /* 先去掉纯装饰性标签 */
+  $$('script,style,noscript,svg,form,iframe,nav,aside,footer,header,select,button,template', doc)
+    .forEach(n => n.remove());
+  $$('[role="navigation"],[role="banner"],[role="contentinfo"],[role="complementary"]', doc)
+    .forEach(n => n.remove());
+  /* 再清掉「名字像导航、内容也确实是链接堆」的容器。
+     必须同时满足：名字命中 + 体量小 + 链接密度高，避免误删正文块（门户首页常把新闻块命名成 recommend_xxx）。 */
+  const CHROME_RE = /(^|[-_ ])(nav|navbar|navigation|topnav|subnav|menu|breadcrumb|sidebar|footer|header|share|social|comment|comments|advert|advertisement|ads|banner|copyright|login|toolbar|crumbs)([-_ ]|$)/;
+  $$('[class],[id]', doc).forEach(n => {
+    if (!n.parentNode) return;
+    const mark = ((n.getAttribute('class') || '') + ' ' + (n.id || '')).toLowerCase();
+    if (!mark.trim() || !CHROME_RE.test(mark)) return;
+    const len = textLenOf(n);
+    if (len < 40 || len > 3000) return;
+    if (densityOf(n) < 0.45) return;
+    n.remove();
+  });
+
+  let best = null, bestScore = -1;
+  $$('article,main,div,section,td,body', doc).forEach(n => {
+    const len = textLenOf(n);
+    if (len < 80) return;
+    const score = len - linkLenOf(n) * 1.35;
+    if (score > bestScore) { bestScore = score; best = n; }
+  });
+  if (!best) return { title: title, markdown: '' };
+
+  /* 选中的容器如果还夹着导航（门户首页那种），就朝正文子块再钻一层 */
+  let target = best;
+  for (let depth = 0; depth < 5; depth++) {
+    const kids = Array.from(target.children || []).filter(c =>
+      textLenOf(c) > 200 && densityOf(c) < 0.3);
+    if (!kids.length) break;
+    kids.sort((a, b) => textLenOf(b) - textLenOf(a));
+    const next = kids[0];
+    /* 只接受「明显更干净、但没缩水太多」的子块，避免一路钻到碎片里 */
+    if (textLenOf(next) < textLenOf(target) * 0.96 && textLenOf(next) >= textLenOf(target) * 0.35) target = next;
+    else break;
+  }
+  best = target;
+
+  /* 把元素转成极简 Markdown：保留行内链接，其余只取文字（绝不 innerHTML） */
+  const toMd = node => {
+    let out = '';
+    const walk = n => {
+      if (n.nodeType === 3) { out += n.nodeValue; return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName;
+      if (tag === 'BR') { out += ' '; return; }
+      if (tag === 'A' && n.getAttribute('href')) {
+        const href = absolutize(n.getAttribute('href'), baseUrl || '');
+        const text = (n.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text && /^https?:\/\//i.test(href)) { out += '[' + text + '](' + href + ')'; return; }
+      }
+      for (let i = 0; i < n.childNodes.length; i++) walk(n.childNodes[i]);
+    };
+    walk(node);
+    return out.replace(/[ \t\u00a0]+/g, ' ').replace(/\s+/g, ' ').trim();
+  };
+
+  const lines = [];
+  const seen = new Set();
+  const take = (s) => {
+    const t = String(s || '').replace(/[ \t\u00a0]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length < 2) return '';
+    if (seen.has(t)) return '';
+    seen.add(t);
+    return t;
+  };
+  $$('h1,h2,h3,h4,p,li,blockquote,pre', best).forEach(n => {
+    /* 跳过包含子块元素的容器，避免重复 */
+    if (n.tagName === 'P' && $$('p,li,blockquote', n).length) return;
+    const plain = take(n.textContent);
+    if (!plain) return;
+    const tag = n.tagName;
+    const t = tag === 'PRE' ? '' : (toMd(n) || plain);
+    if (tag === 'PRE') lines.push('```\n' + n.textContent.trim() + '\n```');
+    else if (tag === 'H1') lines.push('# ' + t);
+    else if (tag === 'H2') lines.push('## ' + t);
+    else if (tag === 'H3' || tag === 'H4') lines.push('### ' + t);
+    else if (tag === 'LI') lines.push('- ' + t);
+    else if (tag === 'BLOCKQUOTE') lines.push('> ' + t);
+    else lines.push(t);
+    lines.push('');
+  });
+  return { title: title, markdown: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() };
+}
+
+/* 极简 Markdown 渲染：全部用 DOM API 构造，绝不 innerHTML 远程内容 */
+function renderMarkdown(container, md) {
+  const lines = String(md || '').split(/\r?\n/);
+  let i = 0;
+  let listNode = null;
+  let listType = '';
+  const closeList = () => { listNode = null; listType = ''; };
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const line = raw.replace(/\s+$/, '');
+
+    /* 代码块 */
+    if (/^\s*```/.test(line)) {
+      const buf = [];
+      i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+      i++;
+      const pre = document.createElement('pre');
+      const code = document.createElement('code');
+      code.textContent = buf.join('\n');
+      pre.appendChild(code);
+      container.appendChild(pre);
+      closeList();
+      continue;
+    }
+    if (!line.trim()) { closeList(); i++; continue; }
+
+    let m;
+    if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+      const lvl = Math.min(m[1].length, 4);
+      const h = document.createElement('h' + lvl);
+      appendInline(h, m[2]);
+      container.appendChild(h);
+      closeList(); i++; continue;
+    }
+    if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
+      container.appendChild(document.createElement('hr'));
+      closeList(); i++; continue;
+    }
+    if ((m = line.match(/^\s*[-*+]\s+(.*)$/))) {
+      if (!listNode || listType !== 'ul') {
+        listNode = document.createElement('ul'); listType = 'ul';
+        container.appendChild(listNode);
+      }
+      const li = document.createElement('li');
+      appendInline(li, m[1]);
+      listNode.appendChild(li);
+      i++; continue;
+    }
+    if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+      if (!listNode || listType !== 'ol') {
+        listNode = document.createElement('ol'); listType = 'ol';
+        container.appendChild(listNode);
+      }
+      const li = document.createElement('li');
+      appendInline(li, m[1]);
+      listNode.appendChild(li);
+      i++; continue;
+    }
+    if ((m = line.match(/^\s*>\s?(.*)$/))) {
+      const bq = document.createElement('blockquote');
+      appendInline(bq, m[1]);
+      container.appendChild(bq);
+      closeList(); i++; continue;
+    }
+    /* 连续普通行合并成段落 */
+    const buf = [line.trim()];
+    i++;
+    while (i < lines.length && lines[i].trim()
+           && !/^(#{1,6}\s|\s*[-*+]\s|\s*\d+[.)]\s|\s*>|\s*```)/.test(lines[i])) {
+      buf.push(lines[i].trim());
+      i++;
+    }
+    const p = document.createElement('p');
+    appendInline(p, buf.join(' '));
+    container.appendChild(p);
+    closeList();
+  }
+}
+
+function appendInline(parent, text) {
+  const re = /\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g;
+  let last = 0, m;
+  const s = String(text || '');
+  while ((m = re.exec(s))) {
+    if (m.index > last) parent.appendChild(document.createTextNode(s.slice(last, m.index)));
+    if (m[1] != null) {
+      const a = document.createElement('a');
+      a.textContent = m[1];
+      a.href = m[2];
+      a.title = m[2];
+      a.addEventListener('click', e => { e.preventDefault(); openInApp(m[2]); });
+      parent.appendChild(a);
+    } else if (m[3] != null) {
+      const b = document.createElement('strong');
+      b.textContent = m[3];
+      parent.appendChild(b);
+    } else if (m[4] != null) {
+      const c = document.createElement('code');
+      c.textContent = m[4];
+      parent.appendChild(c);
+    }
+    last = re.lastIndex;
+  }
+  if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
+}
+
+function openInApp(url) {
+  const tab = activeTab();
+  if (tab) navigate(tab, url, {});
+}
+
+/* ---- 7.5 错误页 ---- */
+function renderError(tab, page, entry, e) {
+  page.innerHTML = '';
+  page.className = 'page on scroll';
+  const box = document.createElement('div');
+  box.className = 'errbox';
+  const h = document.createElement('h2');
+  h.textContent = '这个页面没能打开';
+  const p = document.createElement('p');
+  p.textContent = '当前方式：' + (MODE_LABEL[entry.mode] || entry.mode)
+    + '　目标：' + entry.url + '\n原因：' + ((e && e.message) || e);
+  p.style.whiteSpace = 'pre-wrap';
+  box.appendChild(h); box.appendChild(p);
+
+  const detail = [];
+  if (e && e.detail) detail.push(e.detail);
+  if (e && e.channelErrors) detail.push(e.channelErrors.join('\n'));
+  if (detail.length) {
+    const pre = document.createElement('pre');
+    pre.textContent = detail.join('\n\n');
+    box.appendChild(pre);
+  }
+
+  const acts = document.createElement('div');
+  acts.className = 'acts';
+  const mk = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    acts.appendChild(b);
+    return b;
+  };
+  mk('改用代理渲染', 'primary', () => navigate(tab, entry.url, { mode: 'render', push: false, addHistory: false }));
+  mk('改用阅读模式', '', () => navigate(tab, entry.url, { mode: 'reader', push: false, addHistory: false }));
+  mk('改用直连 iframe', '', () => navigate(tab, entry.url, { mode: 'direct', push: false, addHistory: false }));
+  mk('在系统浏览器打开', '', () => window.open(entry.url, '_blank', 'noopener'));
+  mk('做一次连通性自检', '', () => { openDrawer(); runDiag(); });
+  box.appendChild(acts);
+
+  const tip = document.createElement('p');
+  tip.style.marginTop = '16px';
+  tip.style.fontSize = '12.5px';
+  tip.textContent = '提示：如果所有通道都失败，通常是公共免费转发本身不可用。'
+    + '请打开右上角「API」工具箱 → ⑤ 本地中继，下载脚本后执行 node baidu-browser-relay.mjs，'
+    + '再回来刷新即可（本地中继稳定、零依赖、只监听本机）。';
+  box.appendChild(tip);
+
+  page.appendChild(box);
+}
+
+/* =========================================================================
+ * 8. 新标签页
+ * ====================================================================== */
+const QUICK_LINKS = [
+  { name: '百度', url: 'https://www.baidu.com/', ic: '百' },
+  { name: '百度翻译', url: 'https://fanyi.baidu.com/', ic: '译' },
+  { name: '翻译开放平台', url: 'https://fanyi-api.baidu.com/product/11', ic: 'API' },
+  { name: '百度AI开放平台', url: 'https://ai.baidu.com/', ic: 'AI' },
+  { name: '百度热搜', url: 'https://top.baidu.com/board?tab=realtime', ic: '热' },
+  { name: '知乎', url: 'https://www.zhihu.com/', ic: '知' },
+  { name: '哔哩哔哩', url: 'https://www.bilibili.com/', ic: 'B' },
+  { name: 'GitHub', url: 'https://github.com/', ic: 'G' }
+];
+
+function renderHome(tab) {
+  tab.entry = null;
+  tab.title = '新标签页';
+  const page = tab.pageEl;
+  page.innerHTML = '';
+  page.className = 'page on scroll';
+
+  const home = document.createElement('div');
+  home.className = 'home';
+
+  const h1 = document.createElement('h1');
+  h1.appendChild(document.createTextNode('百度'));
+  const span = document.createElement('span');
+  span.textContent = '浏览器';
+  h1.appendChild(span);
+  home.appendChild(h1);
+  const sub = document.createElement('div');
+  sub.className = 'sub';
+  sub.textContent = '单文件 · 真上网 · 百度开放 API';
+  home.appendChild(sub);
+
+  const sq = document.createElement('div');
+  sq.className = 'homesearch';
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.placeholder = '输入关键词用百度搜索，或直接输入网址';
+  inp.spellcheck = false;
+  inp.setAttribute('enterkeyhint', 'search');
+  const btn = document.createElement('button');
+  btn.textContent = '搜索';
+  const doGo = () => { if (inp.value.trim()) navigate(tab, inp.value, {}); };
+  btn.addEventListener('click', doGo);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') doGo(); });
+  sq.appendChild(inp); sq.appendChild(btn);
+  home.appendChild(sq);
+
+  const grid = document.createElement('div');
+  grid.className = 'quickgrid';
+  QUICK_LINKS.forEach(q => {
+    const d = document.createElement('div');
+    d.className = 'quick';
+    const ic = document.createElement('div');
+    ic.className = 'ic';
+    ic.textContent = q.ic;
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = q.name;
+    d.appendChild(ic); d.appendChild(nm);
+    d.title = q.url;
+    d.addEventListener('click', () => navigate(tab, q.url, {}));
+    grid.appendChild(d);
+  });
+  home.appendChild(grid);
+
+  const card = document.createElement('div');
+  card.className = 'histcard';
+  const ch = document.createElement('h3');
+  ch.textContent = '最近访问';
+  const clr = document.createElement('button');
+  clr.className = 'linkbtn';
+  clr.textContent = '清空';
+  clr.style.marginLeft = 'auto';
+  clr.addEventListener('click', () => {
+    state.history = [];
+    try { store.setItem(LS_HISTORY, '[]'); } catch (e) {}
+    renderHome(tab);
+    toast('历史已清空');
+  });
+  ch.appendChild(clr);
+  card.appendChild(ch);
+
+  if (!state.history.length) {
+    const em = document.createElement('div');
+    em.className = 'empty';
+    em.textContent = '还没有记录。试试在地址栏输入 zhihu.com 或者「今天的新闻」。';
+    card.appendChild(em);
+  } else {
+    state.history.slice(0, 12).forEach(hi => {
+      const row = document.createElement('div');
+      row.className = 'histrow';
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = hi.title || hi.url;
+      const u = document.createElement('span');
+      u.className = 'u';
+      u.textContent = hostOf(hi.url);
+      const tm = document.createElement('span');
+      tm.className = 'u';
+      tm.textContent = fmtTime(hi.ts);
+      row.appendChild(t); row.appendChild(u); row.appendChild(tm);
+      row.title = hi.url;
+      row.addEventListener('click', () => navigate(tab, hi.url, { mode: hi.mode || null }));
+      card.appendChild(row);
+    });
+  }
+  home.appendChild(card);
+
+  page.appendChild(home);
+  syncToolbar();
+}
+
+/* =========================================================================
+ * 9. 地址栏 / 联想词
+ * ====================================================================== */
+const addrEl = $('#addr');
+const sugbox = $('#sugbox');
+let sugItems = [];
+let sugIndex = -1;
+let sugTimer = null;
+let sugSeq = 0;
+
+function hideSug() {
+  sugbox.hidden = true;
+  sugbox.innerHTML = '';
+  sugItems = [];
+  sugIndex = -1;
+}
+function showSug(items, keyword) {
+  sugItems = items;
+  sugIndex = -1;
+  sugbox.innerHTML = '';
+  if (!items.length) { sugbox.hidden = true; return; }
+  items.forEach((it, i) => {
+    const row = document.createElement('div');
+    row.className = 'sug';
+    row.dataset.i = String(i);
+    const ico = document.createElement('span');
+    ico.textContent = '🔍';
+    ico.style.fontSize = '12px';
+    ico.style.opacity = '.7';
+    const q = document.createElement('span');
+    q.className = 'q';
+    appendHighlighted(q, it, keyword);
+    row.appendChild(ico); row.appendChild(q);
+    /* 桌面走 mousedown（避免输入框先失焦），触屏再补一个 click（值已捕获，晚到也能用） */
+    const pick = e => { if (e) e.preventDefault(); applySug(it); };
+    row.addEventListener('mousedown', pick);
+    row.addEventListener('click', pick);
+    sugbox.appendChild(row);
+  });
+  const hint = document.createElement('div');
+  hint.className = 'sug-hint';
+  hint.textContent = '百度搜索联想 · ↑↓ 选择 · Enter 搜索 · Esc 关闭';
+  sugbox.appendChild(hint);
+  sugbox.hidden = false;
+}
+function markSug() {
+  $$('.sug', sugbox).forEach((el, i) => el.classList.toggle('on', i === sugIndex));
+}
+function applySug(kw) {
+  if (kw == null) return;
+  const now = Date.now();
+  if (now - applySug._t < 450) return;   /* mousedown + click 会连发两次 */
+  applySug._t = now;
+  hideSug();
+  addrEl.value = kw;
+  const tab = activeTab();
+  if (tab) navigate(tab, kw, {});
+}
+function hitSug(i) { applySug(sugItems[i]); }
+
+addrEl.addEventListener('input', () => {
+  const raw = addrEl.value;
+  const parsed = parseInput(raw);
+  if (parsed.type !== 'query') { hideSug(); return; }
+  clearTimeout(sugTimer);
+  const mySeq = ++sugSeq;
+  sugTimer = setTimeout(async () => {
+    const kws = await baiduSuggest(raw);
+    if (mySeq !== sugSeq) return;
+    if (addrEl.value !== raw) return;
+    showSug(kws, raw.trim());
+  }, 180);
+});
+
+addrEl.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && !sugbox.hidden) {
+    e.preventDefault();
+    sugIndex = Math.min(sugIndex + 1, sugItems.length - 1);
+    markSug();
+  } else if (e.key === 'ArrowUp' && !sugbox.hidden) {
+    e.preventDefault();
+    sugIndex = Math.max(sugIndex - 1, -1);
+    markSug();
+  } else if (e.key === 'Escape') {
+    hideSug();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!sugbox.hidden && sugIndex >= 0) hitSug(sugIndex);
+    else {
+      const v = addrEl.value;
+      hideSug();
+      const tab = activeTab();
+      if (tab) navigate(tab, v, {});
+      addrEl.blur();
+    }
+  }
+});
+addrEl.addEventListener('blur', () => { setTimeout(hideSug, 120); });
+addrEl.addEventListener('focus', () => { addrEl.select(); });
+
+/* =========================================================================
+ * 10. 按钮 / 快捷键 / 消息桥
+ * ====================================================================== */
+$('#btnGo').addEventListener('click', () => {
+  const tab = activeTab();
+  const v = addrEl.value;
+  hideSug();
+  if (tab && v.trim()) navigate(tab, v, {});
+});
+$('#btnBack').addEventListener('click', () => {
+  const tab = activeTab();
+  if (!tab || tab.pos <= 0) return;
+  tab.pos--;
+  tab.entry = tab.history[tab.pos];
+  syncToolbar();
+  loadEntry(tab, tab.entry);
+});
+$('#btnFwd').addEventListener('click', () => {
+  const tab = activeTab();
+  if (!tab || tab.pos >= tab.history.length - 1) return;
+  tab.pos++;
+  tab.entry = tab.history[tab.pos];
+  syncToolbar();
+  loadEntry(tab, tab.entry);
+});
+$('#btnReload').addEventListener('click', () => reloadActive());
+$('#btnHome').addEventListener('click', () => {
+  const tab = activeTab();
+  if (tab) navigate(tab, 'about:home', {});
+});
+
+function reloadActive() {
+  const tab = activeTab();
+  if (!tab) return;
+  if (!tab.entry) { renderHome(tab); return; }
+  loadEntry(tab, tab.entry);
+}
+
+$$('#modeSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || !tab.entry) return;
+    if (tab.entry.mode === b.dataset.mode) { reloadActive(); return; }
+    navigate(tab, tab.entry.url, { mode: b.dataset.mode, push: false, addHistory: false });
+  });
+});
+
+$('#btnExternal').addEventListener('click', () => {
+  const tab = activeTab();
+  if (tab && tab.entry) window.open(tab.entry.url, '_blank', 'noopener');
+});
+
+/* 全屏按钮 / 退出全屏 */
+$('#btnFull').addEventListener('click', () => {
+  const next = !isFullview();
+  state.autoFull = false;      /* 手动切换后不再由设置接管 */
+  setFullview(next);
+  if (next) toast('已进入全屏 · 按 Esc 退出', 2600);
+});
+$('#fullExit').addEventListener('click', () => {
+  state.autoFull = false;
+  setFullview(false);
+});
+
+document.addEventListener('keydown', e => {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (e.key === 'Escape' && isFullview()) {
+    e.preventDefault();
+    state.autoFull = false;
+    setFullview(false);
+    return;
+  }
+  if (ctrl && (e.key === 'l' || e.key === 'L' || e.key === 'k' || e.key === 'K')) {
+    e.preventDefault();
+    addrEl.focus();
+    addrEl.select();
+  } else if (ctrl && (e.key === 't' || e.key === 'T')) {
+    e.preventDefault(); createTab();
+  } else if (ctrl && (e.key === 'w' || e.key === 'W')) {
+    e.preventDefault();
+    const tab = activeTab();
+    if (tab) closeTab(tab.id);
+  } else if (e.key === 'F5' || (ctrl && (e.key === 'r' || e.key === 'R'))) {
+    e.preventDefault(); reloadActive();
+  } else if (e.altKey && e.key === 'ArrowLeft') {
+    e.preventDefault(); $('#btnBack').click();
+  } else if (e.altKey && e.key === 'ArrowRight') {
+    e.preventDefault(); $('#btnFwd').click();
+  }
+});
+
+/* 沙箱 iframe → 主页面 的导航桥 */
+window.addEventListener('message', ev => {
+  const d = ev.data;
+  if (!d || d.__dshbrowser !== 1) return;
+  const tab = activeTab();
+  if (!tab || !tab.entry) return;
+  if (d.type === 'navigate' && d.url) {
+    if (!/^https?:\/\//i.test(d.url)) return;
+    navigate(tab, d.url, {});
+  } else if (d.type === 'ready' && d.title) {
+    if (d.title && d.title.length < 200) {
+      tab.title = d.title;
+      renderTabs();
+    }
+  }
+});
+
+/* =========================================================================
+ * 11. 百度翻译开放 API
+ * ====================================================================== */
+function baiduTranslateUrl(q, from, to) {
+  const appid = (settings.translateAppid || '').trim();
+  const key = (settings.translateKey || '').trim();
+  if (!appid || !key) {
+    const e = new Error('请先在「API 工具箱 → ② 百度翻译」里填写 APP ID 与密钥');
+    e.code = 'NO_KEY';
+    throw e;
+  }
+  const salt = String(Date.now());
+  const sign = md5(appid + q + salt + key);
+  const params = new URLSearchParams();
+  params.set('q', q);
+  params.set('from', from || 'auto');
+  params.set('to', to || 'zh');
+  params.set('appid', appid);
+  params.set('salt', salt);
+  params.set('sign', sign);
+  return 'https://fanyi-api.baidu.com/api/trans/vip/translate?' + params.toString();
+}
+
+async function baiduTranslate(q, from, to) {
+  const text = String(q == null ? '' : q);
+  if (!text.trim()) return '';
+  const url = baiduTranslateUrl(text, from, to);
+  let raw = '';
+  const errors = [];
+  try {
+    raw = (await fetchText(url, { ms: settings.timeout })).text;
+  } catch (e) {
+    errors.push('直连：' + ((e && e.message) || e));
+    try {
+      const r = await proxyFetch(url);
+      raw = r.text;
+    } catch (e2) {
+      errors.push('通道：' + ((e2 && e2.message) || e2));
+      if (e2 && e2.channelErrors) errors.push.apply(errors, e2.channelErrors);
+      const err = new Error('百度翻译接口不可达');
+      err.detail = errors.join('\n');
+      throw err;
+    }
+  }
+  let json;
+  try { json = JSON.parse(raw); } catch (e) {
+    const err = new Error('翻译接口返回非 JSON');
+    err.detail = raw.slice(0, 500);
+    throw err;
+  }
+  if (json.error_code) {
+    const err = new Error('百度翻译返回错误 ' + json.error_code + '：' + (json.error_msg || ''));
+    err.detail = JSON.stringify(json, null, 2);
+    throw err;
+  }
+  const list = Array.isArray(json.trans_result) ? json.trans_result : [];
+  return list.map(it => it.dst).join('\n');
+}
+
+/* =========================================================================
+ * 12. 百度语音合成
+ * ====================================================================== */
+let ttsAudio = null;
+let ttsChain = 0;
+
+async function ttsToken(force) {
+  if (!force && settings.ttsToken && settings.ttsExpire > Date.now() + 60000) return settings.ttsToken;
+  const ak = (settings.ttsAk || '').trim();
+  const sk = (settings.ttsSk || '').trim();
+  if (!ak || !sk) throw new Error('请先填写语音技术的 API Key 与 Secret Key');
+  const url = 'https://openapi.baidu.com/oauth/2.0/token?grant_type=client_credentials'
+    + '&client_id=' + encodeURIComponent(ak) + '&client_secret=' + encodeURIComponent(sk);
+  let raw = '';
+  try {
+    raw = (await fetchText(url, { ms: settings.timeout })).text;
+  } catch (e) {
+    const r = await proxyFetch(url);
+    raw = r.text;
+  }
+  let json;
+  try { json = JSON.parse(raw); } catch (e) {
+    const err = new Error('获取 token 返回非 JSON');
+    err.detail = raw.slice(0, 500);
+    throw err;
+  }
+  if (!json.access_token) {
+    const err = new Error('获取 access_token 失败：' + (json.error_description || json.error || '未知错误'));
+    err.detail = JSON.stringify(json, null, 2);
+    throw err;
+  }
+  settings.ttsToken = json.access_token;
+  settings.ttsExpire = Date.now() + (Number(json.expires_in) || 2592000) * 1000;
+  saveSettings();
+  return settings.ttsToken;
+}
+
+function splitForTts(text, maxBytes) {
+  const limit = maxBytes || 900;
+  const clean = String(text || '').replace(/[`*#>\[\]\(\)_]/g, ' ').replace(/\s+/g, ' ').trim();
+  const parts = [];
+  let cur = '';
+  let len = 0;
+  const chars = Array.from(clean);
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    /* GBK 下中文/标点按 2 字节粗估 */
+    const b = ch.charCodeAt(0) > 127 ? 2 : 1;
+    if (len + b > limit) { parts.push(cur); cur = ''; len = 0; }
+    cur += ch; len += b;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts.filter(p => p.trim().length > 0);
+}
+
+function ttsFetchUrl(text, token, aue) {
+  const p = new URLSearchParams();
+  p.set('tex', text);
+  p.set('tok', token);
+  p.set('cuid', 'dsh-baidu-browser');
+  p.set('ctp', '1');
+  p.set('lan', 'zh');
+  p.set('spd', '5');
+  p.set('pit', '5');
+  p.set('vol', '5');
+  p.set('per', String(settings.ttsPer || '0'));
+  p.set('aue', String(aue || 3));
+  return 'https://tsn.baidu.com/text2audio?' + p.toString();
+}
+
+function playAudio(url, chainId) {
+  return new Promise((resolve, reject) => {
+    if (chainId !== ttsChain) { resolve('stop'); return; }
+    if (ttsAudio) { try { ttsAudio.pause(); } catch (e) {} }
+    const audio = new Audio(url);
+    ttsAudio = audio;
+    audio.addEventListener('ended', () => resolve('ok'));
+    audio.addEventListener('error', () => reject(new Error('音频加载失败（可能缺少语音合成权限，或该发音人不可用）')));
+    audio.play().catch(e => reject(new Error('播放被拦截：' + ((e && e.message) || e))));
+  });
+}
+
+async function speakText(text) {
+  const token = await ttsToken();
+  const parts = splitForTts(text, 900);
+  if (!parts.length) throw new Error('没有可朗读的文本');
+  const chainId = ++ttsChain;
+  for (let i = 0; i < parts.length; i++) {
+    if (chainId !== ttsChain) return;
+    setStatus('语音合成 ' + (i + 1) + '/' + parts.length + ' …');
+    let ok = false;
+    try {
+      await playAudio(ttsFetchUrl(parts[i], token, 3), chainId);
+      ok = true;
+    } catch (e) {
+      try {
+        await playAudio(ttsFetchUrl(parts[i], token, 6), chainId);
+        ok = true;
+      } catch (e2) {
+        throw new Error(((e2 && e2.message) || String(e2)) + '（已尝试 mp3 / wav 两种格式）');
+      }
+    }
+    if (!ok) break;
+  }
+  setStatus('朗读完毕');
+}
+
+function stopSpeak() {
+  ttsChain++;
+  if (ttsAudio) { try { ttsAudio.pause(); ttsAudio.src = ''; } catch (e) {} ttsAudio = null; }
+}
+
+function currentPageText() {
+  const tab = activeTab();
+  if (!tab) return '';
+  if (tab.readerText) return tab.readerText;
+  if (tab.entry && tab.entry.mode === 'serp') {
+    const parts = $$('.serp-card', tab.pageEl).map(c => {
+      const t = $('.serp-title', c);
+      const a = $('.serp-abs', c);
+      return (t ? t.textContent : '') + '。' + (a ? a.textContent : '');
+    });
+    return parts.join('\n');
+  }
+  return '';
+}
+
+/* =========================================================================
+ * 13. 抽屉与工具
+ * ====================================================================== */
+const drawer = $('#drawer');
+function openDrawer() { drawer.hidden = false; requestAnimationFrame(() => drawer.classList.add('on')); }
+function closeDrawer() {
+  drawer.classList.remove('on');
+  setTimeout(() => { drawer.hidden = true; }, 230);
+}
+$('#btnTools').addEventListener('click', () => {
+  if (drawer.hidden) { openDrawer(); fillDrawer(); } else closeDrawer();
+});
+$('#btnDrawerClose').addEventListener('click', closeDrawer);
+
+function fillDrawer() {
+  $('#sugTestInput').value = $('#sugTestInput').value || '百度开放平台';
+  $('#trAppid').value = settings.translateAppid || '';
+  $('#trKey').value = settings.translateKey || '';
+  $('#ttsAk').value = settings.ttsAk || '';
+  $('#ttsSk').value = settings.ttsSk || '';
+  $('#ttsPer').value = settings.ttsPer || '0';
+  $('#pxList').value = settings.proxies || DEFAULT_PROXY_LINES;
+  $('#pxTimeout').value = settings.timeout || 15000;
+  $('#pxMode').value = settings.defaultMode || 'render';
+  $('#pxScripts').checked = !!settings.keepScripts;
+  $('#pxDirectFull').checked = !!settings.directFull;
+}
+
+/* 联想词测试 */
+$('#sugTestBtn').addEventListener('click', async () => {
+  const out = $('#sugTestOut');
+  const kw = $('#sugTestInput').value.trim();
+  if (!kw) { out.textContent = '请输入关键词'; return; }
+  out.textContent = '查询中…';
+  try {
+    const list = await baiduSuggest(kw);
+    out.className = 'out good';
+    out.textContent = list.length
+      ? '接口：www.baidu.com/sugrec（JSONP）\n返回 ' + list.length + ' 条：\n\n' + list.map((s, i) => (i + 1) + '. ' + s).join('\n')
+      : '接口可达，但没有返回联想词（可能被限流或关键词太生僻）';
+  } catch (e) {
+    out.className = 'out';
+    out.textContent = '失败：' + ((e && e.message) || e);
+  }
+});
+
+/* 翻译 */
+$('#trSave').addEventListener('click', () => {
+  settings.translateAppid = $('#trAppid').value.trim();
+  settings.translateKey = $('#trKey').value.trim();
+  saveSettings();
+  toast('翻译密钥已保存');
+});
+$('#trClear').addEventListener('click', () => {
+  settings.translateAppid = ''; settings.translateKey = '';
+  saveSettings();
+  $('#trAppid').value = ''; $('#trKey').value = '';
+  toast('已清空翻译密钥');
+});
+$('#trRun').addEventListener('click', async () => {
+  const out = $('#trOut');
+  const q = $('#trInput').value;
+  const from = $('#trFrom').value;
+  const to = $('#trTo').value;
+  if (!q.trim()) { out.textContent = '请输入文本'; return; }
+  out.className = 'out';
+  out.textContent = '翻译中…';
+  try {
+    const dst = await baiduTranslate(q, from, to);
+    out.className = 'out good';
+    out.textContent = dst;
+  } catch (e) {
+    out.className = 'out';
+    out.textContent = '失败：' + ((e && e.message) || e)
+      + (e && e.detail ? '\n\n' + e.detail : '')
+      + '\n\n检查项：1) APP ID/密钥是否正确；2) 该应用是否开通「通用文本翻译」；'
+      + '3) 免费额度是否用尽；4) 上方第 ④ 节通道是否可用（浏览器直连会被 CORS 拦，程序会自动改走通道）。';
+  }
+});
+
+/* 整页翻译 */
+$('#btnTranslatePage').addEventListener('click', async () => {
+  const tab = activeTab();
+  if (!tab || !tab.readerText) {
+    toast('请先切到「阅读」模式，再点翻译整页');
+    return;
+  }
+  openDrawer();
+  fillDrawer();
+  $$('.sect')[1].open = true;
+  const out = $('#trOut');
+  out.className = 'out';
+  out.textContent = '整页翻译中…（按段落分批请求）';
+  try {
+    const blocks = tab.readerText.split(/\n{2,}/).filter(b => b.trim()).slice(0, 40);
+    const results = [];
+    for (let i = 0; i < blocks.length; i += 6) {
+      const chunk = blocks.slice(i, i + 6).join('\n');
+      out.textContent = '整页翻译中… ' + Math.min(i + 6, blocks.length) + '/' + blocks.length + ' 段';
+      const dst = await baiduTranslate(chunk, 'auto', 'zh');
+      results.push(dst);
+    }
+    out.className = 'out good';
+    out.textContent = results.join('\n\n');
+    toast('翻译完成');
+  } catch (e) {
+    out.textContent = '失败：' + ((e && e.message) || e) + (e && e.detail ? '\n\n' + e.detail : '');
+  }
+});
+
+/* 语音 */
+$('#ttsSave').addEventListener('click', async () => {
+  settings.ttsAk = $('#ttsAk').value.trim();
+  settings.ttsSk = $('#ttsSk').value.trim();
+  settings.ttsPer = $('#ttsPer').value;
+  settings.ttsToken = ''; settings.ttsExpire = 0;
+  saveSettings();
+  const out = $('#ttsOut');
+  out.className = 'out';
+  out.textContent = '正在获取 access_token …';
+  try {
+    const tk = await ttsToken(true);
+    out.className = 'out good';
+    out.textContent = '已获取 access_token（有效期至 ' + fmtTime(settings.ttsExpire) + '）\n'
+      + tk.slice(0, 12) + '…' + tk.slice(-6);
+  } catch (e) {
+    out.textContent = '失败：' + ((e && e.message) || e) + (e && e.detail ? '\n\n' + e.detail : '');
+  }
+});
+$('#ttsSpeak').addEventListener('click', async () => {
+  const out = $('#ttsOut');
+  const text = currentPageText();
+  if (!text.trim()) {
+    out.textContent = '当前页面没有可朗读的正文。请先用「阅读模式」打开一篇文章。';
+    return;
+  }
+  out.className = 'out';
+  out.textContent = '准备朗读 ' + text.length + ' 字…';
+  try {
+    await speakText(text);
+    out.className = 'out good';
+    out.textContent = '朗读完成。';
+  } catch (e) {
+    out.textContent = '失败：' + ((e && e.message) || e) + (e && e.detail ? '\n\n' + e.detail : '');
+  }
+});
+$('#ttsStop').addEventListener('click', () => { stopSpeak(); setStatus('已停止朗读'); });
+$('#btnSpeak').addEventListener('click', () => {
+  openDrawer();
+  fillDrawer();
+  $$('.sect')[2].open = true;
+  $('#ttsSpeak').click();
+});
+
+/* 通道设置 */
+$('#pxSave').addEventListener('click', () => {
+  settings.proxies = $('#pxList').value;
+  const t = parseInt($('#pxTimeout').value, 10);
+  settings.timeout = (isFinite(t) && t >= 3000) ? t : 15000;
+  settings.defaultMode = $('#pxMode').value;
+  settings.keepScripts = $('#pxScripts').checked;
+  settings.directFull = $('#pxDirectFull').checked;
+  saveSettings();
+  const n = parseProxies(settings.proxies).length;
+  toast('已保存 · ' + n + ' 条通道');
+});
+$('#pxReset').addEventListener('click', () => {
+  settings.proxies = DEFAULT_PROXY_LINES;
+  settings.timeout = DEFAULT_SETTINGS.timeout;
+  settings.defaultMode = DEFAULT_SETTINGS.defaultMode;
+  settings.keepScripts = DEFAULT_SETTINGS.keepScripts;
+  saveSettings();
+  fillDrawer();
+  toast('已恢复默认通道');
+});
+
+/* 本地中继：下载 / 复制 / 探活 */
+$('#relayDownload').addEventListener('click', () => {
+  const blob = new Blob([RELAY_SOURCE], { type: 'text/javascript;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'baidu-browser-relay.mjs';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  $('#relayOut').className = 'out good';
+  $('#relayOut').textContent = '已下载 baidu-browser-relay.mjs\n\n'
+    + '接下来：\n  1) 打开终端，cd 到下载目录\n  2) 执行  node baidu-browser-relay.mjs\n'
+    + '  3) 看到「本地中继已启动」后，回到这个浏览器刷新任意网页';
+});
+$('#relayCopy').addEventListener('click', async () => {
+  const out = $('#relayOut');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(RELAY_SOURCE);
+    } else {
+      throw new Error('当前环境不支持剪贴板 API');
+    }
+    out.className = 'out good';
+    out.textContent = '中继脚本已复制到剪贴板，粘贴保存为 baidu-browser-relay.mjs 后执行：node baidu-browser-relay.mjs';
+  } catch (e) {
+    out.className = 'out';
+    out.textContent = '复制失败（' + ((e && e.message) || e) + '）。\n\n脚本内容如下，请手动另存为 baidu-browser-relay.mjs：\n\n'
+      + RELAY_SOURCE;
+  }
+});
+$('#workerCopy').addEventListener('click', async () => {
+  const out = $('#relayOut');
+  const howto = '云端中继（Cloudflare Pages 高级模式 _worker.js）代码已复制。\n\n'
+    + '步骤（全程网页操作，不需要终端，也不需要买域名）：\n'
+    + '  1) 把 index.html 和本段代码另存成的 _worker.js 放进同一个 GitHub 仓库根目录\n'
+    + '  2) 打开 dash.cloudflare.com 登录 → 左侧「Workers 和 Pages」→ 创建 → Pages → 连接到 Git\n'
+    + '  3) 授权并选中那个仓库 → 开始设置\n'
+    + '  4) 框架预设选 None；构建命令留空；构建输出目录填 /\n'
+    + '  5) 保存并部署，等 1 分钟，得到 https://你的项目.pages.dev\n'
+    + '  6) 打开这个网址就行 —— 页面会自动检测到「本站中继」并加到通道列表最前面，不用手动配\n\n'
+    + '为什么不用 Workers：实测 *.workers.dev 在本网络被 DNS 污染（解析到 Twitter/Facebook 的 IP、连接超时），\n'
+    + '而 *.pages.dev 正常可达，并且 Pages 能让浏览器和 中继 共用一个域名。\n\n'
+    + '代码内容：\n\n';
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(WORKER_SOURCE);
+      out.className = 'out good';
+      out.textContent = howto + WORKER_SOURCE;
+    } else {
+      throw new Error('当前环境不支持剪贴板 API');
+    }
+  } catch (e) {
+    out.className = 'out';
+    out.textContent = '自动复制失败（' + ((e && e.message) || e) + '），请手动全选复制下面这段：\n\n'
+      + howto + WORKER_SOURCE;
+  }
+});
+$('#relayTest').addEventListener('click', async () => {
+  const out = $('#relayOut');
+  out.className = 'out';
+  out.textContent = '正在探测 http://127.0.0.1:' + RELAY_PORT + ' …';
+  try {
+    const r = await fetchText('http://127.0.0.1:' + RELAY_PORT + '/?url='
+      + encodeURIComponent('https://www.baidu.com/robots.txt'), { ms: 6000 });
+    const ok = /user-agent/i.test(r.text);
+    out.className = 'out good';
+    out.textContent = ok
+      ? '本地中继在线，且能正常抓取外网（已成功取回 baidu.com/robots.txt，' + r.text.length + ' 字节）。'
+      : '本地中继在线，但返回内容不是预期页面：\n' + r.text.slice(0, 200);
+  } catch (e) {
+    out.className = 'out';
+    out.textContent = '连不上本地中继：' + ((e && e.message) || e)
+      + '\n\n请确认已经下载脚本并在终端里执行了：node baidu-browser-relay.mjs';
+  }
+});
+
+/* 连通性自检 */
+async function runDiag() {
+
+  const box = $('#diagOut');
+  box.innerHTML = '';
+  const table = document.createElement('table');
+  table.className = 'diag-tbl';
+  box.appendChild(table);
+  const addRow = (name, ok, note) => {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td');
+    td1.textContent = name;
+    const td2 = document.createElement('td');
+    td2.className = ok ? 'badge-ok' : 'badge-err';
+    td2.textContent = (ok ? '✓ ' : '✗ ') + note;
+    tr.appendChild(td1); tr.appendChild(td2);
+    table.appendChild(tr);
+  };
+
+  /* 1. 联想词 JSONP */
+  try {
+    const list = await baiduSuggest('测试');
+    addRow('百度联想词', true, list.length ? 'JSONP 可用，返回 ' + list.length + ' 条' : '可达，返回 0 条');
+  } catch (e) {
+    addRow('百度联想词', false, (e && e.message) || String(e));
+  }
+
+  /* 2. 各通道 */
+  const list = parseProxies(settings.proxies);
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i];
+    const t0 = performance.now();
+    try {
+      const r = await fetchText(proxyUrlOf(p, 'https://www.baidu.com/robots.txt'), { ms: settings.timeout });
+      let text = r.text;
+      if (p.json) {
+        try { const j = JSON.parse(text); if (j && typeof j.contents === 'string') text = j.contents; } catch (e) {}
+      }
+      const ok = /user-agent/i.test(text);
+      addRow('通道 ' + p.name, ok, ok
+        ? '可用 · ' + Math.round(performance.now() - t0) + ' ms · ' + text.length + ' 字节'
+        : '返回了内容但不是预期页面（' + text.slice(0, 40).replace(/\s+/g, ' ') + '…）');
+    } catch (e) {
+      addRow('通道 ' + p.name, false, (e && e.message) || String(e));
+    }
+  }
+
+  /* 3. 阅读通道 */
+  try {
+    const r = await fetchText('https://r.jina.ai/https://www.baidu.com/', { ms: Math.max(settings.timeout, 20000) });
+    const ok = (r.text || '').trim().length > 60;
+    addRow('r.jina.ai', ok, ok ? '可用 · ' + r.text.length + ' 字节' : '返回内容过短');
+  } catch (e) {
+    addRow('r.jina.ai', false, (e && e.message) || String(e));
+  }
+
+  /* 4. 百度翻译接口（不带密钥只看连通性） */
+  try {
+    const r = await fetchText('https://fanyi-api.baidu.com/api/trans/vip/translate?q=hi&from=en&to=zh'
+      + '&appid=0&salt=1&sign=0', { ms: settings.timeout });
+    const ok = /error_code|trans_result/.test(r.text);
+    addRow('百度翻译接口', ok, ok ? '直连可用（返回 ' + r.text.slice(0, 60).replace(/\s+/g, ' ') + '…）' : '返回异常');
+  } catch (e) {
+    addRow('百度翻译接口', false, '直连被拦截（' + ((e && e.message) || e) + '），翻译时会自动改走通道');
+  }
+}
+$('#diagRun').addEventListener('click', runDiag);
+
+/* =========================================================================
+ * 14. 本站中继自检 + 启动
+ * ====================================================================== */
+
+/* 如果这个页面被部署在自带中继的站点上（例如 Cloudflare Pages + _worker.js），
+   就自动把它加进通道列表最前面 —— 用户打开网址即可上网，不用配任何东西。 */
+async function detectSameOriginRelay() {
+  if (!/^https?:$/.test(location.protocol)) return false;
+  const origin = location.origin;
+  if (String(settings.proxies || '').indexOf(origin + '/?url=') >= 0) return false;
+  try {
+    const r = await fetchText(origin + '/?ping=1', { ms: 5000 });
+    if (!/^\s*pong\s*$/i.test(r.text || '')) return false;
+  } catch (e) {
+    return false;
+  }
+  settings.proxies = '本站中继|' + origin + '/?url={url}\n' + (settings.proxies || '');
+  saveSettings();
+  fillDrawer();
+  setStatusRight('已接入本站中继');
+  toast('检测到本站自带中继，已自动接入，可直接上网', 3200);
+  return true;
+}
+
+(function init() {
+  fillDrawer();
+  createTab();
+  setStatus('就绪 · 输入网址或关键词开始上网');
+  addrEl.focus();
+  window.addEventListener('beforeunload', () => { stopSpeak(); });
+  detectSameOriginRelay();
+})();
+</script>
+</body>
+</html>
